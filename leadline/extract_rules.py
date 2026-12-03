@@ -12,6 +12,7 @@ disagree, keeps the stricter rule and flags the conflict for a person.
 from __future__ import annotations
 
 import dataclasses
+import re
 
 from pydantic import BaseModel
 
@@ -19,6 +20,7 @@ from leadline.evidence import Evidence, check_evidence, coerce_page, coerce_quot
 from leadline.extract_quote import _duration
 from leadline.llm import LLM, LLMError, Usage
 from leadline.pdf_reader import Document
+from leadline.workdays import Unit
 from leadline.holdover import (
     InspectionThreshold, PeriodicTask, RefreshBand, StorageRules, WarrantyClock, WarrantyRule, WarrantyStart,
     WarrantyTerms,
@@ -117,6 +119,25 @@ def _raw_numbers(raw: dict) -> list[float]:
     """The numbers as the model read them from the document (before years become months)."""
     vals = [raw.get("low"), raw.get("high"), raw.get("value")]
     return sorted({abs(float(v)) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)})
+
+
+# Frequencies written as words ("once a year", "twice a year", "quarterly") carry no digits.
+FREQUENCY_WORDS = {
+    12: r"\b(once (a|per|every) year|annual(ly)?|yearly|every year)\b",
+    6: r"\b(twice (a|per) year|semi-?annual(ly)?|every six months)\b",
+    3: r"\b(quarterly|every three months)\b",
+    1: r"\b(monthly|once (a|per) month|every month)\b",
+}
+
+
+def _period_check(raw: dict, d) -> tuple[list[float], list[str]]:
+    """Numbers and wording that must support a periodic interval."""
+    quote = str(coerce_quote(raw.get("quote")) or "").lower()
+    months = d.high if d.unit == Unit.MONTHS else None
+    pattern = FREQUENCY_WORDS.get(int(months)) if months is not None and months == int(months) else None
+    if pattern and re.search(pattern, quote) and not re.search(rf"\b{int(months)}\b", quote):
+        return [], [pattern]
+    return _raw_numbers(raw["every"]), []
 
 
 def _ev(doc: Document, item: dict, nums=(), words=(), allow_context: bool = False) -> Evidence | str:
@@ -239,12 +260,16 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
         pt = PeriodicTask(every=d, action=str(p["action"]).strip())
         if pt in rules.periodic_tasks:
             return
-        if keep("periodic_task", f"every {d.describe()}: {pt.action}", _ev(doc, p, nums=_raw_numbers(p["every"]))):
+        if keep("periodic_task", f"every {d.describe()}: {pt.action}", _ev(doc, p, *_period_check(p, d))):
             rules.periodic_tasks.append(pt)
 
     for p in _as_list(raw.get("periodic_tasks")):
         safe("periodic_task", p, periodic)
 
+    # A bare repeat with no citation adds nothing once the same kind of rule is verified.
+    verified = {e.field for e in out.evidence}
+    out.rejected = [r for r in out.rejected
+                    if not (r.reason == "missing quote or page" and r.field in verified)]
     return out
 
 

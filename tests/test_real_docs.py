@@ -152,3 +152,18 @@ def test_schneider_sureset_storage_rules_verify():
     assert not ex.rejected, [(r.field, r.reason) for r in ex.rejected]
     assert ex.rules.max_humidity_pct == 75 and ex.rules.heater_watts_per_section == 200
     assert len(ex.rules.inspection_thresholds) == 2
+
+
+
+@pytest.mark.skipif(not OPZV.exists(), reason="run scripts/fetch_docs.py to download")
+def test_once_a_year_task_is_accepted_as_12_months():
+    from leadline.extract_rules import extract_rules
+    out = extract_rules(load_document(OPZV), StubLLM({
+        "periodic_tasks": [{"every": {"low": None, "high": 1, "unit": "years"},
+                            "action": "take readings of individual cell voltages",
+                            "quote": "Once a year, in addition to the above, take readings of individual cell voltages",
+                            "page": "4"}],
+        "space_heaters": {"required": True}}))
+    assert [t.every.high for t in out.rules.periodic_tasks] == [12]
+    # An uncited heater claim is still rejected: nothing about heaters was verified here.
+    assert [r.field for r in out.rejected] == ["space_heaters"]
