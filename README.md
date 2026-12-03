@@ -7,6 +7,21 @@ Every number it uses is tied to a sentence in the source PDF, and the sentence i
 Built for data center construction, where switchgear, transformers and UPS systems are quoted at 30 to 60 weeks
 and a site often waits months for utility power after the equipment arrives.
 
+> Kaya AI Grand Challenge · Track 03, Vertical Agents · a suite of specialists for Amber, served over MCP
+
+## Highlights
+
+- **0 wrong values** on real vendor quotes and manuals, where the model alone output 2 (precision 100% vs 95%).
+- **105/105 corrupted claims stopped**: invented quotes, wrong numbers, real quotes that say something else.
+- **Every value cited**: page number and the exact sentence, verified against the PDF before it is used.
+- **Knows what starts the clock**: purchase order, order acceptance, approved drawings, release to manufacture or
+  deposit, and adds the drawing review rounds a quote leaves out.
+- **Prices the wait**: warranty burned in storage, battery refresh charges, storage limits, month-by-month delay table.
+- **Says "I don't know"**: anything unsupported goes to a person with a drafted question for the vendor.
+- **Runs anywhere**: Gemini, OpenAI, or fully offline with Ollama or llama.cpp. Cost and time printed on every run.
+- **Plugs into Amber**: three MCP tools (`quote_clock`, `holdover`, `order_window`), plus a command-line tool.
+- **98 tests**, including replays of real model mistakes, and an evaluation anyone can re-run without an API key.
+
 ## The problem
 
 Two questions decide when a purchase order goes out, and both are answered today by someone reading PDFs by hand:
@@ -58,6 +73,59 @@ Threshold: Stored longer than 6-12 months: perform basic level preventive mainte
 Action: Shipping on or after 2028-01-01 keeps 12 months of coverage after energization: ask the vendor to hold at factory or defer shipment.
 ```
 
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Amber or any MCP client] -->|quote_clock · holdover · order_window| M[Leadline MCP server]
+    C[leadline CLI] --> G
+    M --> G[Agent]
+    subgraph Read
+      P[PDF / HTML reader<br/>glyph repair] --> X[LLM extraction<br/>value + quote + page]
+    end
+    subgraph Verify
+      X --> V1[Citation check<br/>quote is on the page]
+      V1 --> V2[Support check<br/>numbers, wording,<br/>column headers, pairing]
+    end
+    subgraph Decide["Decide (plain code, no model)"]
+      V2 -->|verified terms| Q[Quote Clock<br/>latest safe PO]
+      V2 -->|verified rules| H[Holdover<br/>warranty, refresh,<br/>storage, delay table]
+      Q --> W[Order window]
+      H --> W
+    end
+    V2 -->|rejected or low confidence| HO[Handoff to a person<br/>+ question for the vendor]
+    G --> P
+    W --> R[Answer with evidence,<br/>confidence, cost, time]
+    HO --> R
+```
+
+The model only reads. It never computes a date and never decides a value on its own: what it proposes is checked
+against the document, and everything after that is deterministic code that gives the same answer every time.
+
+### Confidence
+
+| Evidence | Confidence |
+|---|---:|
+| Quote found on the cited page and it supports the value | 0.95 |
+| Quote found on another page (moved to the nearest copy) | 0.80 |
+| Support came from the table header or heading just above the quote | −0.10 |
+| Quote missing, not in the document, or doesn't support the value | rejected |
+
+A result's confidence is its weakest critical field. Below 0.7, or with any rejected critical field, the result is
+handed to a person with the reason and a drafted vendor question.
+
+### Built as a specialist for Amber
+
+Amber runs the long project and calls specialists for jobs that need depth. Leadline is three of them:
+
+| MCP tool | Amber asks | Leadline returns |
+|---|---|---|
+| `quote_clock` | "When do we have to place this PO?" | Latest safe PO date, status (on track / at risk / late), worst-case timeline, warnings, evidence, handoff |
+| `holdover` | "What happens if this gear sits until energization?" | Warranty left, refresh charges, thresholds crossed, delay table, actions, cost (only from given rates) |
+| `order_window` | "When should we commit?" | "Commit between X and Y", or why there is no safe window and what to negotiate |
+
+Each answer is structured JSON, so Amber can act on it, show the evidence, or forward the vendor question.
+
 ## How it avoids made-up numbers
 
 A language model is used only to *find* values. It never decides them.
@@ -67,10 +135,34 @@ A language model is used only to *find* values. It never decides them.
    the wrong page is moved to the nearest page that has it; a quote that isn't in the document is rejected.
 3. The quote must **support** the value: every number must appear in it, and the wording must match what is claimed
    ("contract start" for order acceptance, "approval drawings" for a drawings column). Table values need the column
-   header above them; a refresh interval must come from the storage-time column, not the audit column next to it.
+   header above them; a refresh interval must come from the storage-time column, not the audit column next to it;
+   in "18 months from delivery or 12 months from startup", each number must belong to its own start event.
 4. Anything rejected or uncertain goes to a person, with a drafted question for the vendor.
 5. All dates are computed by plain code: calendar days, working days with holidays, weeks, month ends.
    Ranges use the worst case.
+
+## What Leadline understands
+
+**From vendor quotes:** what starts the lead time (purchase order, order acceptance or contract start date,
+approved drawings, release to manufacture, deposit), the lead time and whether it ends at shipment or delivery,
+when approval drawings are due, whether customer approval time is excluded, factory-loading caveats, and quote expiry.
+
+**From manuals and warranty terms:** warranty clocks (shipment, delivery, installation, startup, sale) and
+"whichever comes first / later", battery refresh intervals by storage temperature, humidity and temperature limits,
+space heater requirements, storage-time thresholds that trigger maintenance or a factory check-up, and periodic
+checks during storage. Rules from several documents are merged, keeping the stricter one and flagging conflicts.
+
+**Dates:** calendar days, working days with holidays, weeks, months (clamped to month end). Ranges are planned at the
+worst case, computed backwards from the on-site date and checked forwards again.
+
+## How it meets the judging bar
+
+| Criterion | What Leadline does |
+|---|---|
+| Accuracy | Tested on 3 real vendor quotes and 4 real manuals against 39 hand-checked facts; 0 wrong values in output. |
+| Customer value | Answers the procurement manager's real question (the PO date and the cost of waiting) and drafts the vendor email for what is unclear. |
+| Trustworthiness | Every value cited and verified; confidence per field; anything unsupported is handed to a person, never guessed. |
+| Build quality | One `pip install`, 98 tests, cost and time on every run, offline option, re-runnable evaluation. |
 
 ## Results
 
