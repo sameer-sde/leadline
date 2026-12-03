@@ -252,3 +252,22 @@ def run_quote_clock(quote: QuoteTerms, project: ProjectTerms) -> QuoteClockResul
         arrival_best=arrival_best, arrival_worst=arrival_worst, worst_case_timeline=timeline,
         warnings=warnings, needs_human_review=needs_review, **base,
     )
+
+
+def earliest_sensible_order(quote: QuoteTerms, project: ProjectTerms, earliest_ship: date) -> date | None:
+    """Earliest PO date that, even if every stage runs at its fastest, isn't ready to ship before
+    `earliest_ship`. Ordering earlier risks early arrival (storage cost, warranty burn) unless the
+    vendor agrees to hold at factory. Returns None if the stages can't be built (missing inputs)."""
+    stages, missing, _ = _build_stages(quote, project)
+    if missing:
+        return None
+    stages = [s for s in stages if s.name != "Transit to site"]
+    cal = project.calendar
+    d = earliest_ship
+    for s in reversed(stages):
+        for _ in range(s.repeat):
+            d = cal.shift(d, -s.duration.low, s.duration.unit)
+    # Fastest path from d must not finish before earliest_ship; step forward until it doesn't.
+    while _run_forward(d, stages, cal, worst=False)[0] < earliest_ship:
+        d = d.fromordinal(d.toordinal() + 1)
+    return d

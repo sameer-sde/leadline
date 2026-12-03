@@ -1,0 +1,291 @@
+"""Holdover extraction: manuals and terms of sale -> verified storage rules and warranty clocks.
+
+Manuals run to 100+ pages, so we first pick the pages that talk about storage,
+batteries and warranty (keyword scoring), then ask the model for rules with a
+quote and page for each, then verify every rule in code exactly as for quotes.
+
+Several documents usually apply to one item (switchgear manual, battery
+manual, terms of sale). `merge_rules` combines them and, where two documents
+disagree, keeps the stricter rule and flags the conflict for a person.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+from pydantic import BaseModel
+
+from leadline.evidence import Evidence, check_evidence
+from leadline.extract_quote import _duration
+from leadline.llm import LLM, LLMError, Usage
+from leadline.pdf_reader import Document
+from leadline.holdover import (
+    InspectionThreshold, PeriodicTask, RefreshBand, StorageRules, WarrantyClock, WarrantyRule, WarrantyStart,
+    WarrantyTerms,
+)
+
+MAX_PROMPT_CHARS = 45_000
+KEYWORDS = {
+    "storage": 3, "stored": 3, "store": 2, "warranty": 4, "recharge": 4, "refresh": 4, "charge": 1,
+    "humidity": 3, "heater": 3, "condensation": 2, "shelf life": 4, "months": 2, "inspect": 1,
+    "temperature": 1, "°c": 1, "whichever": 4, "shipment": 2, "start-up": 2, "startup": 2,
+    "commissioning": 2, "installation": 1, "open circuit": 2, "desiccant": 2,
+}
+START_WORDING = {
+    WarrantyStart.SHIPMENT: [r"ship"],
+    WarrantyStart.DELIVERY: [r"deliver"],
+    WarrantyStart.INSTALLATION: [r"install"],
+    WarrantyStart.STARTUP: [r"start.?up", r"commission", r"energi[sz]"],
+    WarrantyStart.SALE: [r"sale", r"invoice", r"purchase"],
+}
+RULE_WORDING = {WarrantyRule.FIRST: [r"first", r"earlier", r"earliest", r"sooner"],
+                WarrantyRule.LATER: [r"later", r"\blast\b", r"latest"]}
+
+SYSTEM_PROMPT = """You extract equipment storage rules and warranty terms from manufacturer documents.
+Return ONE JSON object. Use only what the document states; never infer or guess.
+Every item must include "quote" (the exact sentence or table row, copied character for character)
+and "page" (the number from the === PAGE n === marker). Use null or [] when the document is silent.
+
+Fields:
+- warranty_clocks: [{"months": number, "starts": "shipment"|"delivery"|"installation"|"startup"|"sale", "quote", "page"}]
+  e.g. "12 months after installation or 18 months after shipment" gives two clocks.
+- warranty_rule: {"value": "first" or "later", "quote", "page"} for "whichever occurs first/later".
+- battery_refresh: [{"max_temp_c": number, "interval": {"low", "high", "unit"}, "quote", "page"}]
+  one entry per temperature row: how often stored batteries must be refresh/recharged at up to that temperature.
+- min_temp_c, max_temp_c, max_humidity_pct: {"value": number, "quote", "page"} for storage limits.
+- space_heaters: {"required": true, "watts_per_section": number or null, "quote", "page"}
+- inspection_thresholds: [{"after": {"low", "high", "unit"}, "action": text, "quote", "page"}]
+  actions required once equipment has been stored longer than a duration.
+- periodic_tasks: [{"every": {"low", "high", "unit"}, "action": text, "quote", "page"}]
+  tasks repeated at a fixed interval during storage.
+Units: "days", "working_days", "weeks" or "months".
+"""
+
+
+class RuleEvidence(BaseModel):
+    field: str
+    value: str
+    evidence: Evidence
+
+
+class RejectedRule(BaseModel):
+    field: str
+    value: str
+    reason: str
+
+
+class ExtractedRules(BaseModel):
+    doc_id: str
+    rules: StorageRules = StorageRules()
+    warranty: WarrantyTerms | None = None
+    evidence: list[RuleEvidence] = []
+    rejected: list[RejectedRule] = []
+    conflicts: list[str] = []
+    usage: Usage | None = None
+
+
+def select_pages(doc: Document, budget: int = MAX_PROMPT_CHARS) -> list[int]:
+    """Page numbers most likely to hold storage/warranty rules, in reading order, within a char budget."""
+    scored = []
+    for p in doc.pages:
+        t = p.text.lower()
+        score = sum(w * t.count(k) for k, w in KEYWORDS.items())
+        if score:
+            scored.append((score, p.number, len(p.text)))
+    chosen, size = [], 0
+    for score, number, length in sorted(scored, reverse=True):
+        if size + length > budget:
+            continue
+        chosen.append(number)
+        size += length
+    return sorted(chosen)
+
+
+def build_prompt(doc: Document, item_hint: str | None) -> str:
+    pages = select_pages(doc)
+    body = "\n".join(f"=== PAGE {n} ===\n{doc.page(n).text.strip()}" for n in pages)
+    focus = f"Equipment: {item_hint}.\n" if item_hint else ""
+    return f"{focus}Document: {doc.doc_id} (pages shown are those mentioning storage, batteries or warranty)\n{body}"
+
+
+def _numbers(*xs: float | None) -> list[float]:
+    return [abs(float(x)) for x in xs if x is not None]
+
+
+def _ev(doc: Document, item: dict, nums=(), words=()) -> Evidence | str:
+    quote, page = item.get("quote"), item.get("page")
+    if not isinstance(quote, str) or not isinstance(page, int):
+        return "missing quote or page"
+    ev = check_evidence(doc, page, quote, must_contain_numbers=list(nums), must_match_any=list(words))
+    return ev if ev.accepted else (ev.detail or ev.status.value)
+
+
+def _as_list(v) -> list:
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> ExtractedRules:
+    prompt = build_prompt(doc, item_hint)
+    out = ExtractedRules(doc_id=doc.doc_id)
+    if not prompt.strip() or "=== PAGE" not in prompt:
+        return out
+    try:
+        raw, usage = llm.complete_json(SYSTEM_PROMPT, prompt)
+    except LLMError:
+        raw, usage = llm.complete_json(SYSTEM_PROMPT, prompt + "\n\nReturn valid JSON only.")
+    out.usage = usage
+
+    def keep(field: str, value: str, result: Evidence | str) -> bool:
+        if isinstance(result, Evidence):
+            out.evidence.append(RuleEvidence(field=field, value=value, evidence=result))
+            return True
+        out.rejected.append(RejectedRule(field=field, value=value, reason=result))
+        return False
+
+    def safe(field: str, item, fn):
+        try:
+            fn(item)
+        except (KeyError, TypeError, ValueError, AttributeError) as err:
+            out.rejected.append(RejectedRule(field=field, value=str(item)[:120], reason=f"malformed: {err}"))
+
+    clocks: list[WarrantyClock] = []
+
+    def clock(c):
+        wc = WarrantyClock(months=int(c["months"]), starts=WarrantyStart(c["starts"]))
+        if keep("warranty_clock", f"{wc.months} months after {wc.starts.value}",
+                _ev(doc, c, nums=_numbers(wc.months), words=START_WORDING[wc.starts])):
+            clocks.append(wc)
+
+    for c in _as_list(raw.get("warranty_clocks")):
+        safe("warranty_clock", c, clock)
+
+    rule = WarrantyRule.FIRST
+    if isinstance(raw.get("warranty_rule"), dict):
+        def wrule(r):
+            nonlocal rule
+            v = WarrantyRule(r["value"])
+            if keep("warranty_rule", f"whichever {v.value}", _ev(doc, r, words=RULE_WORDING[v])):
+                rule = v
+        safe("warranty_rule", raw["warranty_rule"], wrule)
+    elif len(clocks) > 1:
+        out.conflicts.append("Several warranty clocks but no 'whichever first/later' wording verified; "
+                             "assumed whichever occurs first (the stricter reading).")
+    if clocks:
+        out.warranty = WarrantyTerms(clocks=clocks, rule=rule)
+
+    rules = out.rules
+
+    def band(b):
+        d = _duration(b["interval"])
+        rb = RefreshBand(max_temp_c=float(b["max_temp_c"]), interval=d)
+        if keep("battery_refresh", f"every {d.describe()} at up to {rb.max_temp_c:g} C",
+                _ev(doc, b, nums=_numbers(rb.max_temp_c, d.low, d.high))):
+            rules.battery_refresh.append(rb)
+
+    for b in _as_list(raw.get("battery_refresh")):
+        safe("battery_refresh", b, band)
+
+    for name in ("min_temp_c", "max_temp_c", "max_humidity_pct"):
+        item = raw.get(name)
+        if isinstance(item, dict):
+            def scalar(i, name=name):
+                v = float(i["value"])
+                if keep(name, f"{v:g}", _ev(doc, i, nums=_numbers(v))):
+                    setattr(rules, name, v)
+            safe(name, item, scalar)
+
+    if isinstance(raw.get("space_heaters"), dict):
+        def heaters(h):
+            watts = h.get("watts_per_section")
+            words = [r"heater"]
+            if keep("space_heaters", "required" + (f", {watts} W per section" if watts else ""),
+                    _ev(doc, h, nums=_numbers(watts), words=words)):
+                rules.space_heaters_required = bool(h.get("required", True))
+                rules.heater_watts_per_section = float(watts) if watts is not None else None
+        safe("space_heaters", raw["space_heaters"], heaters)
+
+    def threshold(t):
+        d = _duration(t["after"])
+        it = InspectionThreshold(stored_longer_than=d, action=str(t["action"]).strip())
+        if keep("inspection_threshold", f"after {d.describe()}: {it.action}",
+                _ev(doc, t, nums=_numbers(d.low, d.high))):
+            rules.inspection_thresholds.append(it)
+
+    for t in _as_list(raw.get("inspection_thresholds")):
+        safe("inspection_threshold", t, threshold)
+
+    def periodic(p):
+        d = _duration(p["every"])
+        pt = PeriodicTask(every=d, action=str(p["action"]).strip())
+        if keep("periodic_task", f"every {d.describe()}: {pt.action}", _ev(doc, p, nums=_numbers(d.low, d.high))):
+            rules.periodic_tasks.append(pt)
+
+    for p in _as_list(raw.get("periodic_tasks")):
+        safe("periodic_task", p, periodic)
+
+    return out
+
+
+def merge_rules(parts: list[ExtractedRules]) -> ExtractedRules:
+    """Combine several documents' rules; on disagreement keep the stricter rule and flag it."""
+    merged = ExtractedRules(doc_id="+".join(p.doc_id for p in parts))
+    r = merged.rules
+    for p in parts:
+        merged.evidence += p.evidence
+        merged.rejected += p.rejected
+        merged.conflicts += p.conflicts
+        if p.usage:
+            if merged.usage is None:
+                merged.usage = dataclasses.replace(p.usage)
+            else:
+                merged.usage.add(p.usage)
+
+    def strict(name: str, pick):
+        vals = [(getattr(p.rules, name), p.doc_id) for p in parts if getattr(p.rules, name) is not None]
+        if not vals:
+            return
+        chosen = pick(v for v, _ in vals)
+        if len({v for v, _ in vals}) > 1:
+            merged.conflicts.append(f"{name} differs across documents ({', '.join(f'{v:g} in {d}' for v, d in vals)}); "
+                                    f"using the stricter {chosen:g}.")
+        setattr(r, name, chosen)
+
+    strict("max_temp_c", min)
+    strict("min_temp_c", max)
+    strict("max_humidity_pct", min)
+
+    # Refresh bands: for each temperature keep the shortest interval.
+    by_temp: dict[float, list[tuple[RefreshBand, str]]] = {}
+    for p in parts:
+        for b in p.rules.battery_refresh:
+            by_temp.setdefault(b.max_temp_c, []).append((b, p.doc_id))
+    for temp, items in sorted(by_temp.items()):
+        def days(b: RefreshBand) -> float:
+            return {"days": 1, "working_days": 1.4, "weeks": 7, "months": 30.44}[b.interval.unit.value] * b.interval.low
+        best = min(items, key=lambda x: days(x[0]))
+        if len({days(b) for b, _ in items}) > 1:
+            merged.conflicts.append(f"Battery refresh interval at {temp:g} C differs across documents; "
+                                    f"using the shorter {best[0].interval.describe()} from {best[1]}.")
+        r.battery_refresh.append(best[0])
+
+    for p in parts:
+        r.space_heaters_required |= p.rules.space_heaters_required
+        if p.rules.heater_watts_per_section:
+            r.heater_watts_per_section = max(r.heater_watts_per_section or 0, p.rules.heater_watts_per_section)
+        r.inspection_thresholds += p.rules.inspection_thresholds
+        r.periodic_tasks += p.rules.periodic_tasks
+
+    warranties = [(p.warranty, p.doc_id) for p in parts if p.warranty]
+    if warranties:
+        if len(warranties) > 1:
+            merged.conflicts.append("Warranty terms found in several documents (" +
+                                    ", ".join(d for _, d in warranties) +
+                                    "); combined all clocks as 'whichever occurs first'. Confirm which terms "
+                                    "apply to this purchase order.")
+            merged.warranty = WarrantyTerms(clocks=[c for w, _ in warranties for c in w.clocks],
+                                            rule=WarrantyRule.FIRST)
+        else:
+            merged.warranty = warranties[0][0]
+    return merged

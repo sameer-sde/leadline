@@ -1,4 +1,4 @@
-"""The Quote Clock specialist end to end: PDF in, verified answer out.
+"""Leadline specialists end to end: documents in, verified answers out.
 
     document -> model extracts terms with quotes -> code verifies every quote
              -> deterministic date engine -> answer + evidence + handoff
@@ -15,9 +15,15 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from leadline.extract_quote import QuoteExtraction, extract_quote
+from leadline.extract_rules import ExtractedRules, extract_rules, merge_rules
+from leadline.holdover import (
+    DelayRow, HoldoverItem, HoldoverResult, earliest_sensible_ship, run_holdover, simulate_delay,
+)
 from leadline.llm import LLM, Usage
 from leadline.pdf_reader import load_document
-from leadline.quote_clock import ClockTrigger, ProjectTerms, QuoteClockResult, Status, run_quote_clock
+from leadline.quote_clock import (
+    ClockTrigger, ProjectTerms, QuoteClockResult, QuoteTerms, Status, earliest_sensible_order, run_quote_clock,
+)
 from leadline.workdays import Duration, Unit
 
 HANDOFF_CONFIDENCE = 0.7
@@ -48,6 +54,7 @@ class QuoteAnalysis(BaseModel):
     specialist: str = "quote_clock"
     document: str
     document_sha256: str
+    terms: QuoteTerms | None = None
     result: QuoteClockResult | None
     evidence: list[EvidenceView]
     rejected: list[RejectedView]
@@ -127,12 +134,137 @@ def analyze_quote(pdf_path: str | Path, project: ProjectTerms, llm: LLM, item_hi
     required = confidence < HANDOFF_CONFIDENCE or bool(result and result.needs_human_review) or result is None
     handoff = Handoff(required=required, reasons=reasons, vendor_question=_vendor_question(ex) if required else None)
 
-    usage: Usage | None = ex.usage
-    run = {"model": usage.model if usage else None, "provider": usage.provider if usage else None,
-           "offline": usage.local if usage else None,
-           "input_tokens": usage.input_tokens if usage else 0, "output_tokens": usage.output_tokens if usage else 0,
-           "latency_s": round(usage.latency_s, 3) if usage else 0.0,
-           "cost_usd": usage.cost_usd if usage else 0.0, "analyzed_on": date.today().isoformat()}
+    run = _run_info(ex.usage)
 
-    return QuoteAnalysis(document=doc.doc_id, document_sha256=doc.sha256, result=result, evidence=evidence,
+    return QuoteAnalysis(document=doc.doc_id, document_sha256=doc.sha256, terms=ex.terms, result=result,
+                         evidence=evidence,
                          rejected=rejected, confidence=round(confidence, 2), handoff=handoff, run=run)
+
+
+# --- Holdover -----------------------------------------------------------------
+
+
+
+class RuleEvidenceView(BaseModel):
+    field: str
+    value: str
+    document: str
+    page: int
+    quote: str
+    status: str
+    confidence: float
+
+
+class HoldoverAnalysis(BaseModel):
+    specialist: str = "holdover"
+    documents: list[str]
+    result: HoldoverResult
+    delay_simulation: list[DelayRow]
+    evidence: list[RuleEvidenceView]
+    rejected: list[RejectedView]
+    conflicts: list[str]
+    confidence: float
+    handoff: Handoff
+    run: dict
+
+
+def _run_info(usage: Usage | None) -> dict:
+    return {"model": usage.model if usage else None, "provider": usage.provider if usage else None,
+            "offline": usage.local if usage else None,
+            "input_tokens": usage.input_tokens if usage else 0, "output_tokens": usage.output_tokens if usage else 0,
+            "latency_s": round(usage.latency_s, 3) if usage else 0.0,
+            "cost_usd": usage.cost_usd if usage else 0.0, "analyzed_on": date.today().isoformat()}
+
+
+def extract_rules_from(paths: list[str | Path], llm: LLM, item_hint: str | None = None) -> ExtractedRules:
+    return merge_rules([extract_rules(load_document(p), llm, item_hint=item_hint) for p in paths])
+
+
+def analyze_holdover(document_paths: list[str | Path], item: HoldoverItem, llm: LLM,
+                     slips_months: list[int] = (0, 1, 2, 3, 4, 6, 9, 12),
+                     rules: ExtractedRules | None = None) -> HoldoverAnalysis:
+    rules = rules or extract_rules_from(document_paths, llm, item_hint=item.equipment)
+    item = item.model_copy(update={"warranty": rules.warranty, "rules": rules.rules})
+    result = run_holdover(item)
+    delays = simulate_delay(item, list(slips_months))
+
+    evidence = [RuleEvidenceView(field=e.field, value=e.value, document=e.evidence.doc_id, page=e.evidence.page,
+                                 quote=e.evidence.quote, status=e.evidence.status.value,
+                                 confidence=e.evidence.confidence) for e in rules.evidence]
+    rejected = [RejectedView(field=r.field, value=r.value, reason=r.reason) for r in rules.rejected]
+
+    confidence = min((e.confidence for e in evidence), default=0.0)
+    reasons = list(rules.conflicts)
+    if rules.warranty is None:
+        reasons.append("no verified warranty terms: warranty exposure not assessed")
+        confidence = min(confidence, 0.5)
+    if not rules.rules.battery_refresh and "batter" in item.equipment.lower() + " ".join(
+            e.field for e in evidence):
+        reasons.append("equipment has batteries but no verified refresh-charge rule")
+        confidence = min(confidence, 0.5)
+    if result.needs_human_review:
+        reasons += result.condition_violations
+    if rules.conflicts:
+        confidence = min(confidence, 0.6)
+    required = confidence < HANDOFF_CONFIDENCE or result.needs_human_review or bool(rules.conflicts)
+    return HoldoverAnalysis(
+        documents=[Path(p).stem for p in document_paths], result=result, delay_simulation=delays,
+        evidence=evidence, rejected=rejected, conflicts=rules.conflicts, confidence=round(confidence, 2),
+        handoff=Handoff(required=required, reasons=reasons), run=_run_info(rules.usage),
+    )
+
+
+# --- Order window: both specialists together -------------------------------
+
+class OrderWindow(BaseModel):
+    specialist: str = "order_window"
+    equipment: str
+    earliest_sensible_po: date | None
+    latest_safe_po: date | None
+    window_days: int | None
+    verdict: str
+    earliest_ship: date | None
+    earliest_ship_reasons: list[str]
+    quote: QuoteAnalysis
+    rules_evidence: list[RuleEvidenceView]
+    conflicts: list[str]
+    handoff: Handoff
+
+
+def order_window(quote_pdf: str | Path, rule_docs: list[str | Path], project: ProjectTerms,
+                 energization: date, llm: LLM, item_hint: str | None = None,
+                 min_warranty_months: int = 12) -> OrderWindow:
+    """When to commit: no later than Quote Clock's latest safe PO, no earlier than the date that
+    would make the equipment arrive early enough to burn warranty or trigger storage work."""
+    qa = analyze_quote(quote_pdf, project, llm, item_hint=item_hint)
+    rules = extract_rules_from(rule_docs, llm, item_hint=item_hint) if rule_docs else ExtractedRules(doc_id="none")
+    floor = earliest_sensible_ship(rules.warranty, rules.rules, energization, project.transit, min_warranty_months)
+
+    latest = qa.result.latest_safe_po if qa.result else None
+    earliest = None
+    if floor.earliest_ship and qa.terms and latest:
+        earliest = earliest_sensible_order(qa.terms, project, floor.earliest_ship)
+
+    if latest is None:
+        verdict = "No latest safe PO date: the quote is missing verified terms (see handoff)."
+    elif earliest is None:
+        verdict = f"Order by {latest}. No warranty or storage rule limits ordering earlier."
+    elif earliest <= latest:
+        verdict = f"Commit between {earliest} and {latest}."
+    else:
+        verdict = (f"No safe window: ordering by {latest} (to arrive in time) means the equipment can be ready "
+                   f"before {floor.earliest_ship}. Negotiate hold-at-factory, deferred shipment or warranty start "
+                   "at commissioning.")
+    window_days = (latest - earliest).days if earliest and latest else None
+    reasons = qa.handoff.reasons + list(rules.conflicts)
+    return OrderWindow(
+        equipment=qa.result.equipment if qa.result else (item_hint or "equipment"),
+        earliest_sensible_po=earliest, latest_safe_po=latest, window_days=window_days, verdict=verdict,
+        earliest_ship=floor.earliest_ship, earliest_ship_reasons=floor.reasons, quote=qa,
+        rules_evidence=[RuleEvidenceView(field=e.field, value=e.value, document=e.evidence.doc_id,
+                                         page=e.evidence.page, quote=e.evidence.quote, status=e.evidence.status.value,
+                                         confidence=e.evidence.confidence) for e in rules.evidence],
+        conflicts=rules.conflicts,
+        handoff=Handoff(required=qa.handoff.required or bool(rules.conflicts), reasons=reasons,
+                        vendor_question=qa.handoff.vendor_question),
+    )
