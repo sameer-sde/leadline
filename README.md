@@ -74,34 +74,40 @@ A language model is used only to *find* values. It never decides them.
 
 ## Results
 
-Run on real public documents: one vendor quote and four manufacturer manuals, with every answer checked by hand
-(`eval/gold/`). Full report: [`eval/RESULTS.md`](eval/RESULTS.md).
+Run on 9 cases from 7 real public documents: three vendor quotes (IEM, Rockwell Automation, Eaton) and four
+manufacturer manuals (EnerSys, Schneider Electric), with every answer checked by hand against the PDF
+(`eval/gold/`, 39 facts). Full report: [`eval/RESULTS.md`](eval/RESULTS.md).
 
 **Corrupted claims** (no model involved): each correct claim was broken the way models actually fail.
 
 | Corruption | Stopped |
 |---|---:|
-| Wrong number, real quote | 22/22 |
-| Invented quote | 25/25 |
-| Real quote that says something else | 23/23 |
-| Wrong category (PO vs contract start) | 2/2 |
-| **Correct claims kept** (including correct quote on the wrong page) | **50/50** |
+| Wrong number, real quote | 28/28 |
+| Invented quote | 38/38 |
+| Real quote that says something else | 32/32 |
+| Wrong category (PO vs contract start, shipment vs startup) | 7/7 |
+| **Correct claims kept** (including correct quote on the wrong page) | **76/76** |
 
-**Live model run**, gemini-3.5-flash-lite, 6 documents, 26 facts:
+**Live model run**, gemini-3.5-flash-lite, 9 cases, 39 facts:
 
 | | Model alone | Leadline |
 |---|---:|---:|
-| Correct facts | 24 | 24 |
+| Correct facts | 35 | 35 |
 | **Wrong values in output** | **2** | **0** |
-| Precision | 92% | 100% |
-| Recall | 96% | 92% |
-| Sent to a person instead | 1 | 2 |
+| Precision | 95% | 100% |
+| Recall | 92% | 90% |
+| Sent to a person instead | 3 | 4 |
 
-Both wrong values were real table rows read from the wrong column (an approval-drawings figure reported as review
-time, an audit interval reported as storage time). Leadline stopped both and handed those facts to a person.
+Both wrong values were real table rows read from the wrong column: an approval-drawings figure reported as review
+time, and a battery audit interval reported as storage time. Leadline stopped both and handed those facts to a
+person. The other two facts sent to a person are ones the model didn't return at all.
 The raw model answers are saved in `eval/runs/`, so these numbers can be re-checked without an API key.
 
-Speed and size: 6.6 s per document, about 6,200 input and 570 output tokens per document.
+Building the test set also found real problems that are now handled: a warranty number paired with the wrong start
+event ("18 months from delivery or 12 months from startup"), a trigger claimed from a sentence that only mentions
+approval, and a PDF that stores "ti" and "ft" as broken glyphs (`lead-Ɵmes`, `aŌer`).
+
+Speed and size: 4.4 s per document, about 7,000 input and 560 output tokens per document.
 
 ## Setup
 
@@ -176,8 +182,7 @@ python scripts/eval.py live          # run the configured model on every documen
 ## Limits
 
 - Text PDFs, HTML and plain text only. Scanned PDFs (no text layer) and Word files are not read yet.
-- The gold set is small: 6 cases from 5 documents. Three more public switchgear quotes are listed in
-  `scripts/fetch_docs.py` and will be added.
+- The gold set is small: 9 cases from 7 documents. More quotes would make the numbers stronger.
 - Leadline doesn't know a vendor's current factory backlog. When a quote says lead times depend on factory loading,
   it says so and asks for confirmation.
 - It is a planning aid. A person should confirm any date before a purchase order is placed.
@@ -199,7 +204,7 @@ leadline/
   cli.py, mcp_server.py
 eval/                gold answers, saved model runs, results
 scripts/             document download, evaluation, demo
-tests/               91 tests, including replays of real model mistakes
+tests/               98 tests, including replays of real model mistakes
 ```
 
 ## License
