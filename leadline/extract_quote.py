@@ -27,6 +27,8 @@ TRIGGER_WORDING = {
     ClockTrigger.PURCHASE_ORDER: [r"\baro\b", r"receipt of (the |a |your )?(purchase )?order", r"order entry",
                                   r"from (the )?(date of )?(purchase )?order", r"order acceptance",
                                   r"acceptance of order", r"\bpo\b", r"\baao\b"],
+    ClockTrigger.ORDER_ACCEPTANCE: [r"contract start", r"order acceptance", r"acceptance of (the )?order",
+                                    r"accept(ed|s)? (the |your )?(purchase )?order"],
     ClockTrigger.APPROVED_DRAWINGS: [r"approv"],
     ClockTrigger.RELEASE_TO_MANUFACTURE: [r"release (to|for) (manufactur|production|fabricat)", r"\brtm\b"],
     ClockTrigger.DEPOSIT: [r"deposit", r"down ?payment", r"advance payment"],
@@ -35,9 +37,14 @@ END_WORDING = {
     LeadTimeEnd.DELIVERED: [r"deliver", r"on ?site", r"to (the )?(job ?)?site", r"\bdap\b", r"\bddp\b"],
     LeadTimeEnd.READY_TO_SHIP: [r"ship", r"ready", r"ex.?works", r"\bfob\b", r"dispatch"],
 }
-FACTORY_LOADING_WORDING = [r"factory load", r"subject to change", r"manufacturing slot", r"backlog",
+FACTORY_LOADING_WORDING = [r"factory load", r"shop load", r"subject to change", r"manufacturing slot", r"backlog",
                            r"production schedule", r"factory schedule"]
-DURATION_FIELDS = ["lead_time", "drawings_after_po", "rtm_after_approval", "deposit_after_po", "assumed_review"]
+APPROVAL_EXCLUDED_WORDING = [r"contingent (up)?on (the )?(customer|owner|buyer)?.{0,20}approval",
+                             r"subject to (the )?(customer|owner|buyer) approval",
+                             r"(customer|owner|buyer) (drawing )?approval (time|in the timeframe)",
+                             r"does not include .{0,30}approval", r"excluding .{0,30}approval"]
+DURATION_FIELDS = ["lead_time", "drawings_after_po", "rtm_after_approval", "deposit_after_po", "assumed_review",
+                   "acceptance_after_po"]
 
 SYSTEM_PROMPT = """You extract procurement terms from vendor quotations for construction equipment.
 Return ONE JSON object. Use only what the document states. Never infer, compute or guess a value.
@@ -49,7 +56,9 @@ Fields:
 - equipment: {"value": item name, "quote", "page"}
 - vendor: {"value": company that issued the quote, "quote", "page"}
 - trigger: what starts the quoted lead time. {"value": one of "purchase_order" (ARO, after receipt of order),
+  "order_acceptance" (after the vendor accepts the order / an agreed contract start date),
   "approved_drawings" (after return of approved drawings), "release_to_manufacture", "deposit", "quote", "page"}
+  If the document says lead times are based on a contract start date or order acceptance, use "order_acceptance".
 - lead_time: time from the trigger until the equipment is ready to ship or delivered.
   {"low": number, "high": number, "unit": "days"|"working_days"|"weeks"|"months", "quote", "page"}
   For a single value set low = high. For "up to N" set low = high = N.
@@ -57,6 +66,9 @@ Fields:
 - drawings_after_po: when the vendor submits approval drawings after the order. Same shape as lead_time.
 - rtm_after_approval: time from approved drawings to release to manufacture. Same shape as lead_time.
 - deposit_after_po: time allowed to pay a deposit after the order. Same shape as lead_time.
+- acceptance_after_po: time from the PO to the vendor's order acceptance / contract start. Same shape as lead_time.
+- approval_excluded: {"value": true, "quote", "page"} if the quoted lead time is contingent on customer
+  approval of drawings (approval time not included); otherwise null.
 - assumed_review: customer approval time the quote assumes. Same shape as lead_time.
 - valid_until: date the quoted price expires, only if written as a date. {"value": "YYYY-MM-DD", "quote", "page"}
 - subject_to_factory_loading: {"value": true, "quote", "page"} if the lead time depends on factory loading,
@@ -141,6 +153,9 @@ def _check(doc: Document, name: str, raw: dict) -> ExtractedField:
         elif name == "subject_to_factory_loading":
             value = bool(raw.get("value", True))
             ev = check_evidence(doc, page, quote, must_match_any=FACTORY_LOADING_WORDING)
+        elif name == "approval_excluded":
+            value = bool(raw.get("value", True))
+            ev = check_evidence(doc, page, quote, must_match_any=APPROVAL_EXCLUDED_WORDING)
         elif name in ("equipment", "vendor"):
             value = str(raw["value"]).strip()
             words = [re.escape(w) for w in normalize(value).split() if len(w) > 2]
@@ -188,6 +203,8 @@ def extract_quote(doc: Document, llm: LLM, item_hint: str | None = None,
         drawings_after_po=got.get("drawings_after_po"),
         rtm_after_approval=got.get("rtm_after_approval"),
         deposit_after_po=got.get("deposit_after_po"),
+        acceptance_after_po=got.get("acceptance_after_po"),
+        approval_excluded=bool(got.get("approval_excluded", False)),
         assumed_review=got.get("assumed_review"),
         valid_until=got.get("valid_until"),
         subject_to_factory_loading=bool(got.get("subject_to_factory_loading", False)),

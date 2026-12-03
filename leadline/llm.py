@@ -7,7 +7,7 @@ judges' "disclose cost and speed per run" requirement rely on.
 
 Configure with environment variables:
     LEADLINE_PROVIDER   gemini | openai | ollama | llamacpp   (default: ollama)
-    LEADLINE_MODEL      model name, e.g. gemini-2.5-flash, gpt-4.1-mini, qwen2.5:7b
+    LEADLINE_MODEL      model name, e.g. gemini-3.5-flash-lite, gpt-4.1-mini, qwen2.5:7b
     GEMINI_API_KEY / OPENAI_API_KEY   for cloud providers
     LEADLINE_BASE_URL   override the endpoint (e.g. a llama.cpp server on another port)
 """
@@ -40,7 +40,7 @@ class Provider:
 
 PROVIDERS: dict[str, Provider] = {
     "gemini": Provider("gemini", "https://generativelanguage.googleapis.com/v1beta/openai",
-                       "gemini-2.5-flash", "GEMINI_API_KEY", local=False),
+                       "gemini-3.5-flash-lite", "GEMINI_API_KEY", local=False),
     "openai": Provider("openai", "https://api.openai.com/v1", "gpt-4.1-mini", "OPENAI_API_KEY", local=False),
     "ollama": Provider("ollama", "http://localhost:11434/v1", "qwen2.5:7b", None, local=True),
     "llamacpp": Provider("llamacpp", "http://localhost:8080/v1", "local", None, local=True),

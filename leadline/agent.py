@@ -94,6 +94,8 @@ def _vendor_question(ex: QuoteExtraction) -> str | None:
         if t.trigger is ClockTrigger.UNKNOWN:
             asks.append(f"what starts the quoted lead time of {t.lead_time.describe()}: receipt of the purchase "
                         "order, return of approved drawings, or release to manufacture")
+        if t.trigger is ClockTrigger.ORDER_ACCEPTANCE and t.acceptance_after_po is None:
+            asks.append("how long after receipt of the purchase order the contract start date is usually set")
         if t.trigger in (ClockTrigger.APPROVED_DRAWINGS, ClockTrigger.RELEASE_TO_MANUFACTURE) \
                 and t.drawings_after_po is None:
             asks.append("how long after the purchase order you will submit approval drawings")
@@ -117,12 +119,12 @@ def analyze_quote(pdf_path: str | Path, project: ProjectTerms, llm: LLM, item_hi
 
     # Overall confidence is the weakest link among the fields the dates depend on.
     critical = {"trigger", "lead_time", "drawings_after_po", "rtm_after_approval", "deposit_after_po",
-                "lead_time_ends"}
+                "lead_time_ends", "acceptance_after_po"}
     crit_conf = [e.confidence for e in evidence if e.field in critical]
     confidence = min(crit_conf) if crit_conf else 0.0
     if ex.terms is None or (result and result.status is Status.NEEDS_INPUT):
         confidence = 0.0
-    elif ex.terms.trigger is ClockTrigger.UNKNOWN or ex.missing:
+    elif ex.terms.trigger is ClockTrigger.UNKNOWN or ex.missing or (result and result.needs_human_review):
         confidence = min(confidence, 0.5)
 
     reasons = list(ex.missing)
@@ -131,6 +133,8 @@ def analyze_quote(pdf_path: str | Path, project: ProjectTerms, llm: LLM, item_hi
         reasons += result.missing_inputs
         if result.needs_human_review and ex.terms.trigger is ClockTrigger.UNKNOWN:
             reasons.append("the quote does not say what starts the lead time")
+        if result.needs_human_review and ex.terms.trigger is ClockTrigger.ORDER_ACCEPTANCE:
+            reasons.append("the lead time starts at order acceptance, but the quote doesn't say when that happens")
     required = confidence < HANDOFF_CONFIDENCE or bool(result and result.needs_human_review) or result is None
     handoff = Handoff(required=required, reasons=reasons, vendor_question=_vendor_question(ex) if required else None)
 

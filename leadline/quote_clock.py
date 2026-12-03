@@ -24,6 +24,7 @@ class ClockTrigger(str, Enum):
     """The event that starts the vendor's quoted lead time."""
 
     PURCHASE_ORDER = "purchase_order"            # "weeks ARO", "after receipt of order"
+    ORDER_ACCEPTANCE = "order_acceptance"        # "based on the agreed contract start date"
     APPROVED_DRAWINGS = "approved_drawings"      # "after return of approved drawings"
     RELEASE_TO_MANUFACTURE = "release_to_manufacture"
     DEPOSIT = "deposit"                          # "after receipt of down payment"
@@ -44,6 +45,8 @@ class QuoteTerms(BaseModel):
     drawings_after_po: Duration | None = Field(None, description="Vendor submits approval drawings")
     rtm_after_approval: Duration | None = Field(None, description="Approved drawings -> release to manufacture")
     deposit_after_po: Duration | None = Field(None, description="Buyer's time to pay the deposit")
+    acceptance_after_po: Duration | None = Field(None, description="PO -> vendor's order acceptance / contract start")
+    approval_excluded: bool = Field(False, description="Quoted lead time assumes customer approval on top of it")
     assumed_review: Duration | None = Field(None, description="Customer approval time the quote assumes")
     valid_until: date | None = None
     subject_to_factory_loading: bool = False
@@ -118,6 +121,14 @@ def _build_stages(q: QuoteTerms, p: ProjectTerms) -> tuple[list[_Stage], list[st
         )
         trigger = ClockTrigger.APPROVED_DRAWINGS
 
+    if trigger is ClockTrigger.ORDER_ACCEPTANCE:
+        if q.acceptance_after_po is None:
+            warnings.append(
+                "The lead time starts at the vendor's order acceptance (contract start date), not at the PO, and "
+                "the quote doesn't say how long acceptance takes. Counted as zero days; confirm with the vendor.")
+        else:
+            stages.append(_Stage(name="Vendor accepts order (contract start)", duration=q.acceptance_after_po))
+
     if trigger is ClockTrigger.DEPOSIT:
         if q.deposit_after_po is None:
             missing.append("deposit_after_po: how long after the PO the deposit will be paid")
@@ -146,6 +157,20 @@ def _build_stages(q: QuoteTerms, p: ProjectTerms) -> tuple[list[_Stage], list[st
                 missing.append("rtm_after_approval: time from approved drawings to release to manufacture")
             else:
                 stages.append(_Stage(name="Release to manufacture", duration=q.rtm_after_approval))
+
+    if q.approval_excluded and trigger in (ClockTrigger.PURCHASE_ORDER, ClockTrigger.ORDER_ACCEPTANCE):
+        # The vendor's clock pauses while the customer reviews drawings; add the spec's review time.
+        if p.review is None:
+            missing.append("review: the spec's submittal review period (the quote excludes approval time)")
+        else:
+            rounds = 1 + p.resubmittal_rounds
+            stages.append(_Stage(name="Engineer reviews drawings (not in quoted lead time)", duration=p.review,
+                                 repeat=rounds, numbered=rounds > 1))
+            if p.resubmittal_rounds and p.resubmittal_turnaround:
+                stages.append(_Stage(name="Vendor revises drawings (not in quoted lead time)",
+                                     duration=p.resubmittal_turnaround, repeat=p.resubmittal_rounds, numbered=True))
+            warnings.append("The quoted lead time is contingent on customer approval; the spec's review time "
+                            f"({p.review.describe()} x {rounds} round(s)) is added on top.")
 
     end = "ready to ship" if q.lead_time_ends is LeadTimeEnd.READY_TO_SHIP else "delivered"
     stages.append(_Stage(name=f"Manufacture until {end}", duration=q.lead_time))
@@ -204,7 +229,8 @@ def run_quote_clock(quote: QuoteTerms, project: ProjectTerms) -> QuoteClockResul
     cal = project.calendar
     reference = project.planned_po or project.as_of
     stages, missing, warnings = _build_stages(quote, project)
-    needs_review = quote.trigger is ClockTrigger.UNKNOWN
+    needs_review = quote.trigger is ClockTrigger.UNKNOWN or (
+        quote.trigger is ClockTrigger.ORDER_ACCEPTANCE and quote.acceptance_after_po is None)
 
     base = dict(equipment=quote.equipment, vendor=quote.vendor, reference_date=reference)
 

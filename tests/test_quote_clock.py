@@ -147,3 +147,28 @@ def test_release_to_manufacture_adds_its_stage():
                          rtm_after_approval=Duration.between(3, 4, "weeks"))
     r = run_quote_clock(q, project())
     assert r.latest_safe_po == date(2026, 12, 22) - timedelta(weeks=4)
+
+
+def test_order_acceptance_with_approval_excluded():
+    # Shape of the public IEM quote: "34 weeks ARO", lead times based on an agreed contract start
+    # date, and contingent on customer approval (time not stated).
+    q = QuoteTerms(equipment="UL 891 switchboard", vendor="IEM", trigger=ClockTrigger.ORDER_ACCEPTANCE,
+                   lead_time=Duration.of(34, "weeks"), approval_excluded=True)
+    p = project(review=Duration.of(10, "working_days"), resubmittal_rounds=1,
+                resubmittal_turnaround=Duration.of(2, "weeks"))
+    r = run_quote_clock(q, p)
+    names = [s.name for s in r.worst_case_timeline]
+    assert names[:3] == ["Engineer reviews drawings (not in quoted lead time) (round 1 of 2)",
+                         "Engineer reviews drawings (not in quoted lead time) (round 2 of 2)",
+                         "Vendor revises drawings (not in quoted lead time) (round 1 of 1)"]
+    assert r.needs_human_review                      # acceptance time unknown
+    text = " ".join(r.warnings)
+    assert "contract start date" in text and "contingent on customer approval" in text
+
+
+def test_order_acceptance_time_is_added_when_known():
+    q = QuoteTerms(equipment="x", vendor="y", trigger=ClockTrigger.ORDER_ACCEPTANCE,
+                   lead_time=Duration.of(20, "weeks"), acceptance_after_po=Duration.of(2, "weeks"))
+    r = run_quote_clock(q, project())
+    assert r.worst_case_timeline[0].name == "Vendor accepts order (contract start)"
+    assert not r.needs_human_review

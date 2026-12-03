@@ -24,7 +24,7 @@ from leadline.pdf_reader import Document
 
 class EvidenceStatus(str, Enum):
     VERIFIED = "verified"                # quote on cited page and it supports the value
-    RELOCATED = "relocated"              # quote exists on exactly one other page; page corrected
+    RELOCATED = "relocated"              # quote exists on another page; page corrected to the nearest
     UNSUPPORTED = "unsupported"          # quote is real but doesn't state the value
     NOT_FOUND = "not_found"              # quote isn't in the document
 
@@ -74,8 +74,9 @@ def check_evidence(doc: Document, page: int, quote: str,
 
     if cit.status is CitationStatus.VERIFIED:
         status = EvidenceStatus.VERIFIED
-    elif cit.status in (CitationStatus.WRONG_PAGE, CitationStatus.INVALID_PAGE) and len(cit.found_on_pages) == 1:
-        cited_page = cit.found_on_pages[0]
+    elif cit.status in (CitationStatus.WRONG_PAGE, CitationStatus.INVALID_PAGE) and cit.found_on_pages:
+        # Long documents repeat boilerplate (one quote per site); use the copy nearest the cited page.
+        cited_page = min(cit.found_on_pages, key=lambda n: (abs(n - page), n))
         moved = check_citation(doc, cited_page, quote)
         status, start, end = EvidenceStatus.RELOCATED, moved.start, moved.end
         detail = f"model cited page {page}; quote is on page {cited_page}"

@@ -1,6 +1,6 @@
 """Command line: run a specialist on a document and print the answer.
 
-    leadline quote data/docs/quote/vero-beach-abb-switchgear.pdf \\
+    leadline quote data/docs/quote/palo-alto-iem-switchboard.pdf --item switchboard \\
         --on-site 2027-06-01 --review "10 working days" --rounds 1 --transit "1 week"
     leadline holdover data/docs/warranty/*.pdf data/docs/battery/enersys-opzv-iom-amer.pdf \\
         --equipment "UPS with VRLA batteries" --ship 2027-03-01 --on-site 2027-03-15 \\
@@ -174,6 +174,9 @@ def main(argv: list[str] | None = None) -> int:
             show = _print_window
     except LLMError as err:
         print(f"model error: {err}", file=sys.stderr)
+        return 2
+    except FileNotFoundError as err:
+        print(f"file not found: {err}. Download the documents with: python scripts/fetch_docs.py", file=sys.stderr)
         return 2
     if a.json:
         print(json.dumps(res.model_dump(mode="json"), indent=2))

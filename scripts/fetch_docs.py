@@ -60,9 +60,6 @@ class Doc:
 
 DOCS: list[Doc] = [
     # --- Vendor quotes: Quote Clock test data -------------------------------
-    Doc("vero-beach-abb-switchgear", "quote", "pdf",
-        "City of Vero Beach council item: ABB switchgear quote (lead time after drawing approval)",
-        "https://www.covb.org/DocumentCenter/View/1662/3-C"),
     Doc("jea-powell-4kv-switchgear", "quote", "pdf",
         "JEA: Powell St John's 4 kV switchgear schedule (approval, RTM, shipment stages)",
         "https://www.wip.jea.com/Pdf/Download/12884938007"),
