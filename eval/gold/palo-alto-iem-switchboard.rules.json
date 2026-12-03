@@ -1,0 +1,25 @@
+{
+  "doc": "quote/palo-alto-iem-switchboard.pdf",
+  "kind": "rules",
+  "note": "Warranty clause in the IEM terms; repeated once per school site.",
+  "answer": {
+    "warranty_clocks": [
+      {
+        "months": 12,
+        "starts": "shipment",
+        "quote": "IEM standard warranty is one year from the date of shipment",
+        "page": 5
+      }
+    ]
+  },
+  "not_stated": [
+    "warranty.installation",
+    "warranty.startup",
+    "warranty.delivery",
+    "refresh.20C",
+    "max_humidity_pct"
+  ],
+  "ignore": [
+    "warranty.sale"
+  ]
+}

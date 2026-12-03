@@ -1,0 +1,55 @@
+{
+  "case": "schneider-sureset-storage.rules",
+  "doc_sha256": "93ec884ac625618d8a32bb29b22a9db054bb3d95997c5edf6c3f74b6549eebe9",
+  "usage": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "local": false,
+    "input_tokens": 3498,
+    "output_tokens": 387,
+    "latency_s": 4.505580167053267,
+    "cost_usd": null,
+    "calls": 1
+  },
+  "raw": {
+    "warranty_clocks": [],
+    "warranty_rule": null,
+    "battery_refresh": [],
+    "min_temp_c": null,
+    "max_temp_c": null,
+    "max_humidity_pct": {
+      "value": 75,
+      "quote": "The storage area should be clean, dry (75% or less relative humidity), and climate controlled with proper ventilation.",
+      "page": 4
+    },
+    "space_heaters": {
+      "required": true,
+      "watts_per_section": 200,
+      "quote": "A minimum of 200 watts of heat per section is suggested.",
+      "page": 4
+    },
+    "inspection_thresholds": [
+      {
+        "after": {
+          "low": 6,
+          "high": 12,
+          "unit": "months"
+        },
+        "action": "perform basic level preventive maintenance to help ensure correct equipment, circuit breaker, and auxiliary drawer operation.",
+        "quote": "Between 6 and 12 months, perform basic level preventive maintenance to help ensure correct equipment, circuit breaker, and auxiliary drawer operation.",
+        "page": 6
+      },
+      {
+        "after": {
+          "low": 12,
+          "high": 12,
+          "unit": "months"
+        },
+        "action": "contact the local Schneider Electric Service representative for check-up.",
+        "quote": "Beyond 12 months, contact the local Schneider Electric Service representative for check-up.",
+        "page": 6
+      }
+    ],
+    "periodic_tasks": []
+  }
+}

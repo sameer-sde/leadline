@@ -1,0 +1,53 @@
+{
+  "doc": "quote/palo-alto-iem-switchboard.pdf",
+  "kind": "quote",
+  "item_hint": "switchboard",
+  "note": "IEM quote to Palo Alto USD, Sep 2024. Lead-time table: Approval Drawings 6 wk, Initial Shipment 28 wk ARO, Total 34 wk.",
+  "answer": {
+    "vendor": {
+      "value": "Industrial Electric Mfg.",
+      "quote": "Industrial Electric Mfg.",
+      "page": 1
+    },
+    "trigger": {
+      "value": "order_acceptance",
+      "quote": "All quoted lead-times will be based on this agreed contract start date.",
+      "page": 3
+    },
+    "lead_time": {
+      "low": 34,
+      "high": 34,
+      "unit": "weeks",
+      "quote": "UL 891 SWBD 6 28 34 1-3",
+      "page": 3
+    },
+    "drawings_after_po": {
+      "low": 6,
+      "high": 6,
+      "unit": "weeks",
+      "quote": "UL 891 SWBD 6 28 34 1-3",
+      "page": 3
+    },
+    "approval_excluded": {
+      "value": true,
+      "quote": "Contract drawings, information submittals, manufacturing, and shipment schedules will follow the outline below and are contingent on customer approval in the timeframe indicated.",
+      "page": 3
+    },
+    "subject_to_factory_loading": {
+      "value": true,
+      "quote": "Lead times are estimated based on shop loading at time of quotation and are subject to change.",
+      "page": 3
+    }
+  },
+  "not_stated": [
+    "rtm_after_approval",
+    "assumed_review",
+    "deposit_after_po",
+    "acceptance_after_po"
+  ],
+  "ignore": [
+    "vendor",
+    "lead_time_ends",
+    "valid_until"
+  ]
+}

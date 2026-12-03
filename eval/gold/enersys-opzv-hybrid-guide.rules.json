@@ -1,0 +1,43 @@
+{
+  "doc": "battery/enersys-opzv-hybrid-guide.pdf",
+  "kind": "rules",
+  "note": "EnerSys OPzV hybrid operating guide: storage-time table (refresh interval by temperature).",
+  "answer": {
+    "battery_refresh": [
+      {
+        "max_temp_c": 20,
+        "interval": {
+          "low": 12,
+          "high": 12,
+          "unit": "months"
+        },
+        "quote": "+20 / +68 12 6",
+        "page": 2
+      },
+      {
+        "max_temp_c": 30,
+        "interval": {
+          "low": 6,
+          "high": 6,
+          "unit": "months"
+        },
+        "quote": "+30 / +86 6 3",
+        "page": 2
+      },
+      {
+        "max_temp_c": 40,
+        "interval": {
+          "low": 3,
+          "high": 3,
+          "unit": "months"
+        },
+        "quote": "+40 / +104 3 1.5",
+        "page": 2
+      }
+    ]
+  },
+  "not_stated": [
+    "max_humidity_pct",
+    "space_heaters"
+  ]
+}

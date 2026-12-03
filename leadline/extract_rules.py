@@ -130,6 +130,15 @@ FREQUENCY_WORDS = {
 }
 
 
+# A bare "12 months" can belong to any rule; a recurring task must also read as recurring,
+# and a threshold as being about time in storage.
+RECURRING_WORDING = [r"\bevery\b", r"\beach\b", r"\bonce\b", r"\btwice\b", r"\bper (year|month|week)\b",
+                     r"annual", r"yearly", r"monthly", r"quarterly", r"weekly", r"periodic", r"\bintervals?\b",
+                     r"\bregular"]
+THRESHOLD_WORDING = [r"stor", r"\bbeyond\b", r"\bbetween\b", r"(more|longer) than", r"\bexceed", r"\bafter\b",
+                     r"\bover\b", r"\bup to\b"]
+
+
 def _period_check(raw: dict, d) -> tuple[list[float], list[str]]:
     """Numbers and wording that must support a periodic interval."""
     quote = str(coerce_quote(raw.get("quote")) or "").lower()
@@ -137,7 +146,7 @@ def _period_check(raw: dict, d) -> tuple[list[float], list[str]]:
     pattern = FREQUENCY_WORDS.get(int(months)) if months is not None and months == int(months) else None
     if pattern and re.search(pattern, quote) and not re.search(rf"\b{int(months)}\b", quote):
         return [], [pattern]
-    return _raw_numbers(raw["every"]), []
+    return _raw_numbers(raw["every"]), RECURRING_WORDING
 
 
 def _ev(doc: Document, item: dict, nums=(), words=(), allow_context: bool = False) -> Evidence | str:
@@ -249,7 +258,7 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
         if any(x.stored_longer_than == d for x in rules.inspection_thresholds):
             return
         if keep("inspection_threshold", f"after {d.describe()}: {it.action}",
-                _ev(doc, t, nums=_raw_numbers(t["after"]))):
+                _ev(doc, t, nums=_raw_numbers(t["after"]), words=THRESHOLD_WORDING, allow_context=True)):
             rules.inspection_thresholds.append(it)
 
     for t in _as_list(raw.get("inspection_thresholds")):

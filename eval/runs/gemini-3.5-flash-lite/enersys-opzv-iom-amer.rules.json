@@ -1,0 +1,92 @@
+{
+  "case": "enersys-opzv-iom-amer.rules",
+  "doc_sha256": "e1420048553e2a34732fe4b431f4d241c05139edf7803e609822fa39b920a921",
+  "usage": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "local": false,
+    "input_tokens": 4363,
+    "output_tokens": 705,
+    "latency_s": 2.6179892919026315,
+    "cost_usd": null,
+    "calls": 1
+  },
+  "raw": {
+    "warranty_clocks": [],
+    "warranty_rule": null,
+    "battery_refresh": [
+      {
+        "max_temp_c": 20,
+        "interval": {
+          "low": 12,
+          "high": 12,
+          "unit": "months"
+        },
+        "quote": "\u25a0 12 months at 68\u00b0F (20\u00b0C)",
+        "page": 2
+      },
+      {
+        "max_temp_c": 30,
+        "interval": {
+          "low": 6,
+          "high": 6,
+          "unit": "months"
+        },
+        "quote": "\u25a0 6 months at 86\u00b0F (30\u00b0C)",
+        "page": 2
+      },
+      {
+        "max_temp_c": 40,
+        "interval": {
+          "low": 3,
+          "high": 3,
+          "unit": "months"
+        },
+        "quote": "\u25a0 3 months at 104\u00b0F (40\u00b0C)",
+        "page": 2
+      }
+    ],
+    "min_temp_c": null,
+    "max_temp_c": null,
+    "max_humidity_pct": null,
+    "space_heaters": {
+      "required": false,
+      "watts_per_section": null,
+      "quote": null,
+      "page": null
+    },
+    "inspection_thresholds": [],
+    "periodic_tasks": [
+      {
+        "every": {
+          "low": 12,
+          "high": 12,
+          "unit": "months"
+        },
+        "action": "read and record the following: Cell-to-cell connection resistance (in ohms), Terminal connection resistance (in ohms), Ambient temperature in the immediate battery environment",
+        "quote": "Every 12 months, read and record the following:\n\u25a0 Cell-to-cell connection resistance (in ohms)\n\u25a0 Terminal connection resistance (in ohms)\n\u25a0 Ambient temperature in the immediate battery environment",
+        "page": 3
+      },
+      {
+        "every": {
+          "low": 6,
+          "high": 6,
+          "unit": "months"
+        },
+        "action": "check the total voltage at the battery terminals, the cell voltages of pilot cells and the temperature",
+        "quote": "Every 6 months, check the total voltage at the battery terminals, the cell voltages of pilot cells and the temperature.",
+        "page": 4
+      },
+      {
+        "every": {
+          "low": 12,
+          "high": 12,
+          "unit": "months"
+        },
+        "action": "take readings of individual cell voltages (in addition to the 6 month checks)",
+        "quote": "Once a year, in addition to the above, take readings of individual cell voltages.",
+        "page": 4
+      }
+    ]
+  }
+}

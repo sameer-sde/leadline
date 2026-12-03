@@ -1,0 +1,69 @@
+{
+  "case": "palo-alto-iem-switchboard.quote",
+  "doc_sha256": "ddb6c3dfb39d143da27fb5400bd56f34b84ad2ae64639932013015d3b961f6b5",
+  "usage": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "local": false,
+    "input_tokens": 13386,
+    "output_tokens": 582,
+    "latency_s": 3.384337667026557,
+    "cost_usd": null,
+    "calls": 1
+  },
+  "raw": {
+    "equipment": {
+      "value": "MAIN / DISTRIBUTION SWBD - OUTDOOR 3PH-4W 277/480V UL 891",
+      "quote": "MAIN / DISTRIBUTION SWBD - OUTDOOR 3PH-4W 277/480V UL 891",
+      "page": 1
+    },
+    "vendor": {
+      "value": "Industrial Electric Mfg.",
+      "quote": "Industrial Electric Mfg.",
+      "page": 1
+    },
+    "trigger": {
+      "value": "order_acceptance",
+      "quote": "All quoted lead-times will be based on this agreed contract start date.",
+      "page": 3
+    },
+    "lead_time": {
+      "low": 34,
+      "high": 34,
+      "unit": "weeks",
+      "quote": "     UL 891 SWBD       6            28           34            1-3",
+      "page": 3
+    },
+    "lead_time_ends": {
+      "value": "ready_to_ship",
+      "quote": "Initial Shipment Lead time (weeks)",
+      "page": 3
+    },
+    "drawings_after_po": null,
+    "rtm_after_approval": null,
+    "deposit_after_po": null,
+    "acceptance_after_po": null,
+    "approval_excluded": {
+      "value": true,
+      "quote": "Contract drawings, information submittals, manufacturing, and shipment schedules will follow the outline below and are contingent on customer approval in the timeframe indicated.",
+      "page": 3
+    },
+    "assumed_review": {
+      "low": 6,
+      "high": 6,
+      "unit": "weeks",
+      "quote": "     UL 891 SWBD       6            28           34            1-3",
+      "page": 3
+    },
+    "valid_until": {
+      "value": "2024-09-25",
+      "quote": "This quotation will expire thirty calendar days from the date of issue and can be withdrawn by notice within that period.",
+      "page": 1
+    },
+    "subject_to_factory_loading": {
+      "value": true,
+      "quote": "Lead times are estimated based on shop loading at time of quotation and are subject to change.",
+      "page": 3
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "case": "palo-alto-iem-switchboard.rules",
+  "doc_sha256": "ddb6c3dfb39d143da27fb5400bd56f34b84ad2ae64639932013015d3b961f6b5",
+  "usage": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "local": false,
+    "input_tokens": 8995,
+    "output_tokens": 202,
+    "latency_s": 16.394106583087705,
+    "cost_usd": null,
+    "calls": 1
+  },
+  "raw": {
+    "warranty_clocks": [
+      {
+        "months": 12,
+        "starts": "shipment",
+        "quote": "Industrial Electric Mfg. warrants the goods sold to be as described and to be free from defects in materials and workmanship under normal and proper usage for a period of one year from the date of shipment.",
+        "page": 15
+      }
+    ],
+    "warranty_rule": null,
+    "battery_refresh": [],
+    "min_temp_c": null,
+    "max_temp_c": null,
+    "max_humidity_pct": null,
+    "space_heaters": {
+      "required": false,
+      "watts_per_section": null,
+      "quote": null,
+      "page": null
+    },
+    "inspection_thresholds": [],
+    "periodic_tasks": []
+  }
+}
