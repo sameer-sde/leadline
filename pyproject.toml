@@ -6,7 +6,12 @@ requires-python = ">=3.11"
 dependencies = [
     "pymupdf>=1.24",
     "pydantic>=2.6",
+    "mcp>=1.2",
 ]
+
+[project.scripts]
+leadline = "leadline.cli:main"
+leadline-mcp = "leadline.mcp_server:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
