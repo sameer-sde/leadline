@@ -5,9 +5,9 @@
     "model": "gemini-3.5-flash-lite",
     "provider": "gemini",
     "local": false,
-    "input_tokens": 3570,
-    "output_tokens": 407,
-    "latency_s": 2.2605349170044065,
+    "input_tokens": 3381,
+    "output_tokens": 404,
+    "latency_s": 4.285380291985348,
     "cost_usd": null,
     "calls": 1
   },
@@ -44,7 +44,7 @@
     },
     "subject_to_factory_loading": {
       "value": true,
-      "quote": "Quoted lead-\u2b9cmes are based on current factory loading and are subject to change.",
+      "quote": "Quoted lead-times are based on current factory loading and are subject to change.",
       "page": 3
     }
   }

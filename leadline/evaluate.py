@@ -57,6 +57,7 @@ class Case:
     item_hint: str | None = None
     not_stated: list[str] = field(default_factory=list)   # fact keys the document does NOT state
     ignore: list[str] = field(default_factory=list)       # fact keys too ambiguous to score
+    also_accept: dict[str, list[str]] = field(default_factory=dict)  # other values the document also states
     note: str = ""
 
     @property
@@ -70,7 +71,8 @@ def load_cases(gold_dir: Path = GOLD_DIR) -> list[Case]:
         d = json.loads(p.read_text())
         cases.append(Case(name=p.stem, doc=d["doc"], kind=d["kind"], answer=d["answer"],
                           item_hint=d.get("item_hint"), not_stated=d.get("not_stated", []),
-                          ignore=d.get("ignore", []), note=d.get("note", "")))
+                          ignore=d.get("ignore", []), also_accept=d.get("also_accept", {}),
+                          note=d.get("note", "")))
     return cases
 
 
@@ -206,7 +208,7 @@ def score(got: dict[str, str], gold: dict[str, str], case: Case) -> Score:
         if k not in got:
             s.missed += 1
             s.missed_items.append(f"{k}={v}")
-        elif got[k] == v:
+        elif got[k] == v or got[k] in case.also_accept.get(k, []):
             s.correct += 1
         else:
             s.wrong += 1

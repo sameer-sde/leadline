@@ -95,3 +95,18 @@ def test_recorded_gemini_audit_column_mixup_is_stopped():
                                 "quote": "+40 / +104 3 1.5", "page": 2}]}
     r = evaluate_raw(case, load_document(case.path), raw)
     assert r.unverified.wrong == 1 and r.verified.wrong == 0
+
+
+def test_also_accept_counts_other_stated_values_as_correct():
+    case = Case(name="t", doc="x", kind="quote", answer={}, also_accept={"lead_time": ["50-52 weeks"]})
+    s = score({"lead_time": "50-52 weeks"}, {"lead_time": "52-52 weeks"}, case)
+    assert (s.correct, s.wrong) == (1, 0)
+
+
+@needs_docs
+def test_broken_glyphs_are_repaired_before_the_model_sees_them():
+    case = next((c for c in CASES if c.name == "blaine-eaton-vfi-switch.quote"), None)
+    if case is None:
+        pytest.skip("Blaine quote not downloaded")
+    text = load_document(case.path).page(3).text
+    assert "lead-times are based on current factory loading" in text and "Ɵ" not in text

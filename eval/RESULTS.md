@@ -17,27 +17,25 @@ Each correct claim in the gold set was corrupted the way models actually fail, t
 
 **105/105 corrupted claims stopped; 76/76 correct claims kept.**
 
-## gemini-3.5-flash-lite
+## gemini-3.5-flash-lite (recorded)
 
-8 documents. Facts compared with the hand-checked gold set.
+9 documents. Facts compared with the hand-checked gold set.
 
 | | Without verifier | Leadline (verified) |
 |---|---:|---:|
-| Correct facts | 29 | 28 |
-| Wrong or unstated values in output | 3 | 1 |
-| Precision (correct / output) | 91% | 97% |
-| Recall (correct / gold) | 91% | 85% |
-| Facts sent to a person instead | 3 | 5 |
+| Correct facts | 35 | 35 |
+| Wrong or unstated values in output | 2 | 0 |
+| Precision (correct / output) | 95% | 100% |
+| Recall (correct / gold) | 92% | 90% |
+| Facts sent to a person instead | 3 | 4 |
 
-Model citations: 49/59 exact, 0 on another page, 5 not in the document, 5 without a quote.
+Model citations: 54/63 exact, 0 on another page, 4 not in the document, 5 without a quote.
 
-Cost: 59,630 input + 4,665 output tokens, 33.4s total (4.2s per document), price not set.
+Cost: 62,939 input + 5,049 output tokens, 40.0s total (4.4s per document), price not set.
 
 - blaine-eaton-vfi-switch.quote: missed trigger=purchase_order (handed to a person)
 - blaine-eaton-vfi-switch.quote: missed lead_time_ends=ready_to_ship (handed to a person)
-- blaine-eaton-vfi-switch.quote: missed subject_to_factory_loading=true (handed to a person)
 - enersys-opzv-hybrid-guide.rules: refresh.40C: got 1.5-1.5 months, document says 3-3 months (stopped by verifier)
 - enersys-opzv-hybrid-guide.rules: missed refresh.40C=3-3 months (handed to a person)
 - palo-alto-iem-switchboard.quote: assumed_review=6-6 weeks: the document doesn't state this (stopped by verifier)
 - palo-alto-iem-switchboard.quote: missed drawings_after_po=6-6 weeks (handed to a person)
-- ventura-rockwell-vfd.quote: lead_time: got 50-52 weeks, document says 52-52 weeks (NOT stopped)

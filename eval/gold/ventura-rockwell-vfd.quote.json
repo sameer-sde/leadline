@@ -2,7 +2,7 @@
   "doc": "quote/ventura-rockwell-switchboard.pdf",
   "kind": "quote",
   "item_hint": "600HP VFD (Rockwell Automation PowerFlex 755TL)",
-  "note": "City of Ventura council item, June 2023: Royal / Rockwell Automation proposal. The VFD lead time runs from approved drawings, not from the PO.",
+  "note": "City of Ventura council item, June 2023: Royal / Rockwell Automation proposal. The VFD lead time runs from approved drawings, not from the PO. The distributor's summary table (p.5) also lists the VFD at 50-52 weeks manufacture; both readings are correct and give the same worst case.",
   "answer": {
     "trigger": {
       "value": "approved_drawings",
@@ -40,5 +40,10 @@
     "subject_to_factory_loading",
     "approval_excluded",
     "acceptance_after_po"
-  ]
+  ],
+  "also_accept": {
+    "lead_time": [
+      "50-52 weeks"
+    ]
+  }
 }

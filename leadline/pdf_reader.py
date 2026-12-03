@@ -100,6 +100,16 @@ def html_to_pages(markup: str, page_chars: int = HTML_PAGE_CHARS) -> list[str]:
     return pages or [""]
 
 
+# PDFs exported from Calibri documents often store ligatures as unrelated glyphs: "quota\u019fon" (ti),
+# "a\u014cer" (ft), "wri\u01a9en" (tt), "submi\u01abng" (tti). Repaired here so the model reads (and
+# quotes) normal words; the citation checker also accepts the raw glyphs.
+_GLYPHS = str.maketrans({"\u019f": "ti", "\u014c": "ft", "\u01a9": "tt", "\u01ab": "tti"})
+
+
+def repair_glyphs(text: str) -> str:
+    return text.translate(_GLYPHS)
+
+
 def load_document(path: str | Path, doc_id: str | None = None) -> Document:
     """Load a document and return its text page by page.
 
@@ -124,6 +134,7 @@ def load_document(path: str | Path, doc_id: str | None = None) -> Document:
     else:
         raise ValueError(f"unsupported file type {suffix!r}; convert {path.name} to PDF first")
 
+    texts = [repair_glyphs(t) for t in texts]
     if not any(t.strip() for t in texts):
         raise UnreadableDocumentError(
             f"{path.name}: no extractable text on any of {len(texts)} page(s); "
