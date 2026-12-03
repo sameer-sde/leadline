@@ -1,0 +1,46 @@
+{
+  "doc": "quote/blaine-eaton-vfi-switch.pdf",
+  "kind": "quote",
+  "item_hint": "15kV VFI padmount switch",
+  "note": "City of Blaine council item, Oct 2025: Anixter / Eaton quote, 59 weeks. Validity extended twice; the latest revision (Rev.5) sets 10/29/2025. PDF stores 'ti' and 'ft' as broken glyphs.",
+  "answer": {
+    "trigger": {
+      "value": "purchase_order",
+      "quote": "Upon order entry by Eaton, the switchgear will be acknowledged to ship at the quoted lead time or the best available lead time.",
+      "page": 3
+    },
+    "lead_time": {
+      "low": 59,
+      "high": 59,
+      "unit": "weeks",
+      "quote": "Lead Time 59 wks",
+      "page": 2
+    },
+    "lead_time_ends": {
+      "value": "ready_to_ship",
+      "quote": "Upon order entry by Eaton, the switchgear will be acknowledged to ship at the quoted lead time or the best available lead time.",
+      "page": 3
+    },
+    "subject_to_factory_loading": {
+      "value": true,
+      "quote": "Quoted lead-times are based on current factory loading and are subject to change.",
+      "page": 3
+    },
+    "valid_until": {
+      "value": "2025-10-29",
+      "quote": "Rev.5: Extended validity date to 10/29/2025.",
+      "page": 4
+    }
+  },
+  "not_stated": [
+    "drawings_after_po",
+    "deposit_after_po",
+    "acceptance_after_po"
+  ],
+  "ignore": [
+    "vendor",
+    "assumed_review",
+    "rtm_after_approval",
+    "approval_excluded"
+  ]
+}

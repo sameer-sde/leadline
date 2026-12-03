@@ -141,3 +141,10 @@ def test_long_html_is_split_into_pages():
     from leadline.pdf_reader import html_to_pages
     pages = html_to_pages("".join(f"<p>Clause {i}: " + "x" * 400 + "</p>" for i in range(20)), page_chars=1000)
     assert len(pages) > 5 and all(len(p) <= 1300 for p in pages)
+
+
+def test_calibri_ligature_glyphs_match_plain_text():
+    from leadline.citations import normalize
+    assert normalize("Quoted lead-Ɵmes are based on current factory loading") == \
+        normalize("Quoted lead-times are based on current factory loading")
+    assert normalize("aŌer the eﬀecƟve date, wriƩen, submiƫng") == "after the effective date, written, submitting"

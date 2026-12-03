@@ -6,8 +6,8 @@
     "provider": "gemini",
     "local": false,
     "input_tokens": 4155,
-    "output_tokens": 1168,
-    "latency_s": 3.387513499939814,
+    "output_tokens": 1201,
+    "latency_s": 4.963496083044447,
     "cost_usd": null,
     "calls": 1
   },
@@ -89,7 +89,12 @@
     "min_temp_c": null,
     "max_temp_c": null,
     "max_humidity_pct": null,
-    "space_heaters": null,
+    "space_heaters": {
+      "required": false,
+      "watts_per_section": null,
+      "quote": null,
+      "page": null
+    },
     "inspection_thresholds": [],
     "periodic_tasks": [
       {

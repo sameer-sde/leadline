@@ -6,8 +6,8 @@
     "provider": "gemini",
     "local": false,
     "input_tokens": 4363,
-    "output_tokens": 705,
-    "latency_s": 2.6179892919026315,
+    "output_tokens": 696,
+    "latency_s": 11.632736416067928,
     "cost_usd": null,
     "calls": 1
   },
@@ -73,7 +73,7 @@
           "high": 6,
           "unit": "months"
         },
-        "action": "check the total voltage at the battery terminals, the cell voltages of pilot cells and the temperature",
+        "action": "check the total voltage at the battery terminals, the cell voltages of pilot cells and the temperature.",
         "quote": "Every 6 months, check the total voltage at the battery terminals, the cell voltages of pilot cells and the temperature.",
         "page": 4
       },
@@ -83,7 +83,7 @@
           "high": 12,
           "unit": "months"
         },
-        "action": "take readings of individual cell voltages (in addition to the 6 month checks)",
+        "action": "take readings of individual cell voltages.",
         "quote": "Once a year, in addition to the above, take readings of individual cell voltages.",
         "page": 4
       }

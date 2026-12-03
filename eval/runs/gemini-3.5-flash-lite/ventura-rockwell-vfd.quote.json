@@ -1,0 +1,61 @@
+{
+  "case": "ventura-rockwell-vfd.quote",
+  "doc_sha256": "c1a8073c581993c7c86fe1648da9faf18afa4040c360eb334daa022199428e81",
+  "usage": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "local": false,
+    "input_tokens": 13158,
+    "output_tokens": 528,
+    "latency_s": 2.955775500042364,
+    "cost_usd": null,
+    "calls": 1
+  },
+  "raw": {
+    "equipment": {
+      "value": "600HP VFD (Rockwell Automation PowerFlex 755TL)",
+      "quote": "AB PF755TL 600HP VFD, ND NEMA 1",
+      "page": 5
+    },
+    "vendor": {
+      "value": "Consolidated Electrical Distributors, Inc.",
+      "quote": "Purchase  Order  for  the  Prepurchase  of  Electrical  Equipment  from\n             Consolidated Electrical Distributors, Inc. for Project 97923 - Mound Well No. 2",
+      "page": 1
+    },
+    "trigger": {
+      "value": "approved_drawings",
+      "quote": "Lead time \u2013 up to 52 Weeks after Rockwell Automation receipt of approved drawings.",
+      "page": 14
+    },
+    "lead_time": {
+      "low": 50,
+      "high": 52,
+      "unit": "weeks",
+      "quote": "VFD, Motor & I/O Junction Boxes   10 Weeks                     50-52 Weeks",
+      "page": 5
+    },
+    "lead_time_ends": {
+      "value": "ready_to_ship",
+      "quote": "Lead time \u2013 up to 52 Weeks after Rockwell Automation receipt of approved drawings.",
+      "page": 14
+    },
+    "drawings_after_po": {
+      "low": 10,
+      "high": 10,
+      "unit": "weeks",
+      "quote": "Approval Drawings/Submittals \u2013 up to 10 weeks AAO (After Acceptance of Order).",
+      "page": 14
+    },
+    "rtm_after_approval": null,
+    "deposit_after_po": null,
+    "acceptance_after_po": null,
+    "approval_excluded": null,
+    "assumed_review": null,
+    "valid_until": {
+      "value": "2023-07-28",
+      "quote": "Quote valid until 7/28/2023",
+      "page": 4
+    },
+    "subject_to_factory_loading": null
+  }
+}

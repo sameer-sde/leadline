@@ -7,7 +7,7 @@
     "local": false,
     "input_tokens": 2842,
     "output_tokens": 363,
-    "latency_s": 9.268151124939322,
+    "latency_s": 2.832059832988307,
     "cost_usd": null,
     "calls": 1
   },

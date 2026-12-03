@@ -30,6 +30,9 @@ _CHAR_MAP = {
     "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "−": "-",
     " ": " ", " ": " ", " ": " ", "­": "",  # soft hyphen disappears
 }
+# PDFs made from Calibri documents often store ligatures as unrelated glyphs:
+# "quota\u019fon" (ti), "a\u014cer" (ft), "wri\u01a9en" (tt), "submi\u01abng" (tti).
+_CHAR_MAP.update({"\u019f": "ti", "\u014c": "ft", "\u01a9": "tt", "\u01ab": "tti"})
 
 
 def _normalize_with_map(text: str) -> tuple[str, list[int]]:

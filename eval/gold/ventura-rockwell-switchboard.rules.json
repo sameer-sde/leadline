@@ -1,0 +1,43 @@
+{
+  "doc": "quote/ventura-rockwell-switchboard.pdf",
+  "kind": "rules",
+  "note": "Two vendors in one package. IEM: 12 months from energization or 18 from shipment, whichever first. Rockwell: lesser of 18 months from delivery or 12 from startup; products 18 months from shipment.",
+  "answer": {
+    "warranty_clocks": [
+      {
+        "months": 12,
+        "starts": "startup",
+        "quote": "Duration will be 12 months from energization or 18 months from shipment, whichever event occurs first.",
+        "page": 7
+      },
+      {
+        "months": 18,
+        "starts": "shipment",
+        "quote": "Duration will be 12 months from energization or 18 months from shipment, whichever event occurs first.",
+        "page": 7
+      },
+      {
+        "months": 18,
+        "starts": "delivery",
+        "quote": "Rockwell Automation warrants to Customer for the lesser period of 18 months from delivery or 12 months from startup.",
+        "page": 15
+      }
+    ],
+    "warranty_rule": {
+      "value": "first",
+      "quote": "Duration will be 12 months from energization or 18 months from shipment, whichever event occurs first.",
+      "page": 7
+    }
+  },
+  "not_stated": [
+    "warranty.installation",
+    "warranty.sale",
+    "max_humidity_pct",
+    "refresh.20C"
+  ],
+  "ignore": [
+    "min_temp_c",
+    "max_temp_c",
+    "space_heaters"
+  ]
+}

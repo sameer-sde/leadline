@@ -29,7 +29,9 @@ TRIGGER_WORDING = {
                                   r"acceptance of order", r"\bpo\b", r"\baao\b"],
     ClockTrigger.ORDER_ACCEPTANCE: [r"contract start", r"order acceptance", r"acceptance of (the )?order",
                                     r"accept(ed|s)? (the |your )?(purchase )?order"],
-    ClockTrigger.APPROVED_DRAWINGS: [r"approv"],
+    # The clock must run *from* approval ("after return of approved drawings"), not merely mention it.
+    ClockTrigger.APPROVED_DRAWINGS: [r"\b(after|from|upon|following)\b.{0,40}\bapprov", r"receipt of approv",
+                                     r"\barad\b", r"approv\w* drawings? (are |is )?(returned|received)"],
     ClockTrigger.RELEASE_TO_MANUFACTURE: [r"release (to|for) (manufactur|production|fabricat)", r"\brtm\b"],
     ClockTrigger.DEPOSIT: [r"deposit", r"down ?payment", r"advance payment"],
 }

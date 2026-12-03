@@ -1,0 +1,73 @@
+{
+  "case": "ventura-rockwell-switchboard.rules",
+  "doc_sha256": "c1a8073c581993c7c86fe1648da9faf18afa4040c360eb334daa022199428e81",
+  "usage": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "local": false,
+    "input_tokens": 9161,
+    "output_tokens": 639,
+    "latency_s": 2.4703427500789985,
+    "cost_usd": null,
+    "calls": 1
+  },
+  "raw": {
+    "warranty_clocks": [
+      {
+        "months": 12,
+        "starts": "startup",
+        "quote": "IEM has provided 12 month warranty. Duration will be 12 months from energization or 18 months from shipment, whichever event occurs first.",
+        "page": 7
+      },
+      {
+        "months": 18,
+        "starts": "shipment",
+        "quote": "IEM has provided 12 month warranty. Duration will be 12 months from energization or 18 months from shipment, whichever event occurs first.",
+        "page": 7
+      },
+      {
+        "months": 18,
+        "starts": "delivery",
+        "quote": "Rockwell Automation warrants to Customer for the lesser period of 18 months from delivery or 12 months from startup, that the Work will perform as stated in the Statement of Work",
+        "page": 18
+      },
+      {
+        "months": 12,
+        "starts": "startup",
+        "quote": "Rockwell Automation warrants to Customer for the lesser period of 18 months from delivery or 12 months from startup, that the Work will perform as stated in the Statement of Work",
+        "page": 18
+      },
+      {
+        "months": 18,
+        "starts": "shipment",
+        "quote": "Rockwell Automation warrants to Customer for the period of 18 months from shipment, that the Products will be free of defects in material, fabrication, and workmanship",
+        "page": 18
+      }
+    ],
+    "warranty_rule": {
+      "value": "first",
+      "quote": "Duration will be 12 months from energization or 18 months from shipment, whichever event occurs first.",
+      "page": 7
+    },
+    "battery_refresh": [],
+    "min_temp_c": {
+      "value": -40,
+      "quote": "Storage ambient temperature range: -40\u00ba C to 85\u00ba C (-40\u00ba to 185\u00baF).",
+      "page": 15
+    },
+    "max_temp_c": {
+      "value": 85,
+      "quote": "Storage ambient temperature range: -40\u00ba C to 85\u00ba C (-40\u00ba to 185\u00baF).",
+      "page": 15
+    },
+    "max_humidity_pct": null,
+    "space_heaters": {
+      "required": false,
+      "watts_per_section": null,
+      "quote": null,
+      "page": null
+    },
+    "inspection_thresholds": [],
+    "periodic_tasks": []
+  }
+}

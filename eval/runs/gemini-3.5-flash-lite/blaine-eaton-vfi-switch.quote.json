@@ -1,0 +1,51 @@
+{
+  "case": "blaine-eaton-vfi-switch.quote",
+  "doc_sha256": "9903353cd13854c4ac641a77683a9efe0b9fee8bef56ff228ada5ca84277f512",
+  "usage": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "local": false,
+    "input_tokens": 3570,
+    "output_tokens": 407,
+    "latency_s": 2.2605349170044065,
+    "cost_usd": null,
+    "calls": 1
+  },
+  "raw": {
+    "equipment": {
+      "value": "15kV-4W2-VFI-Mineral Oil-MS",
+      "quote": "1 ea\nKP01007590 $104,519.00 ea\n15kV-4W2-VFI-Mineral Oil-MS\nLead Time 59 wks",
+      "page": 2
+    },
+    "vendor": {
+      "value": "Anixter, Inc.",
+      "quote": "Anixter, Inc.",
+      "page": 2
+    },
+    "trigger": null,
+    "lead_time": {
+      "low": 59,
+      "high": 59,
+      "unit": "weeks",
+      "quote": "Lead Time 59 wks",
+      "page": 2
+    },
+    "lead_time_ends": null,
+    "drawings_after_po": null,
+    "rtm_after_approval": null,
+    "deposit_after_po": null,
+    "acceptance_after_po": null,
+    "approval_excluded": null,
+    "assumed_review": null,
+    "valid_until": {
+      "value": "2025-10-29",
+      "quote": "Rev.5: Extended validity date to 10/29/2025. 10/01/25 JK",
+      "page": 4
+    },
+    "subject_to_factory_loading": {
+      "value": true,
+      "quote": "Quoted lead-\u2b9cmes are based on current factory loading and are subject to change.",
+      "page": 3
+    }
+  }
+}

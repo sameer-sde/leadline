@@ -212,3 +212,15 @@ def test_mcp_holdover_and_window_tools(docs, monkeypatch):
         "required_on_site": "2027-06-01", "energization_date": "2027-09-01",
         "review_period": "2 weeks", "as_of": "2026-12-03"}))
     assert "Commit between 2026-10-26 and 2026-12-22." in json.dumps(w, default=str)
+
+
+def test_warranty_number_must_belong_to_its_start_event():
+    from leadline.extract_rules import START_WORDING, _warranty_pairing_error
+    from leadline.holdover import WarrantyStart as S
+    q = "Rockwell Automation warrants to Customer for the lesser period of 18 months from delivery or 12 months from startup."
+    assert _warranty_pairing_error(q, {18.0}, START_WORDING[S.DELIVERY]) is None
+    assert _warranty_pairing_error(q, {12.0}, START_WORDING[S.STARTUP]) is None
+    assert _warranty_pairing_error(q, {18.0}, START_WORDING[S.STARTUP])          # 18 belongs to delivery
+    assert _warranty_pairing_error("one year from the date of shipment", {12.0, 1.0}, START_WORDING[S.SHIPMENT]) is None
+    assert _warranty_pairing_error("Warranty begins at shipment and runs for 12 months", {12.0},
+                                   START_WORDING[S.SHIPMENT]) is None

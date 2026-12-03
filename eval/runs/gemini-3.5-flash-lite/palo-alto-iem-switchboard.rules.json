@@ -6,8 +6,8 @@
     "provider": "gemini",
     "local": false,
     "input_tokens": 8995,
-    "output_tokens": 202,
-    "latency_s": 16.394106583087705,
+    "output_tokens": 252,
+    "latency_s": 3.4167235419154167,
     "cost_usd": null,
     "calls": 1
   },
@@ -17,6 +17,12 @@
         "months": 12,
         "starts": "shipment",
         "quote": "Industrial Electric Mfg. warrants the goods sold to be as described and to be free from defects in materials and workmanship under normal and proper usage for a period of one year from the date of shipment.",
+        "page": 15
+      },
+      {
+        "months": 12,
+        "starts": "shipment",
+        "quote": "The standard warranty is one year from the date of shipment.",
         "page": 15
       }
     ],

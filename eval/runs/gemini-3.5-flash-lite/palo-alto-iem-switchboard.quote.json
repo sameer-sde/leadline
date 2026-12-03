@@ -6,8 +6,8 @@
     "provider": "gemini",
     "local": false,
     "input_tokens": 13386,
-    "output_tokens": 582,
-    "latency_s": 3.384337667026557,
+    "output_tokens": 579,
+    "latency_s": 2.915748041938059,
     "cost_usd": null,
     "calls": 1
   },
@@ -31,12 +31,12 @@
       "low": 34,
       "high": 34,
       "unit": "weeks",
-      "quote": "     UL 891 SWBD       6            28           34            1-3",
+      "quote": "UL 891 SWBD       6            28           34            1-3",
       "page": 3
     },
     "lead_time_ends": {
       "value": "ready_to_ship",
-      "quote": "Initial Shipment Lead time (weeks)",
+      "quote": "Initial         Total Lead\n                       Shipment     Time",
       "page": 3
     },
     "drawings_after_po": null,
@@ -52,12 +52,12 @@
       "low": 6,
       "high": 6,
       "unit": "weeks",
-      "quote": "     UL 891 SWBD       6            28           34            1-3",
+      "quote": "UL 891 SWBD       6            28           34            1-3",
       "page": 3
     },
     "valid_until": {
       "value": "2024-09-25",
-      "quote": "This quotation will expire thirty calendar days from the date of issue and can be withdrawn by notice within that period.",
+      "quote": "This quotation will expire thirty calendar days from the date of issue and can be",
       "page": 1
     },
     "subject_to_factory_loading": {

@@ -17,7 +17,7 @@ import re
 from pydantic import BaseModel
 
 from leadline.citations import normalize
-from leadline.evidence import Evidence, check_evidence, coerce_page, coerce_quote
+from leadline.evidence import _NUMBER_WORDS, Evidence, check_evidence, coerce_page, coerce_quote
 from leadline.extract_quote import _duration
 from leadline.llm import LLM, LLMError, Usage
 from leadline.pdf_reader import Document
@@ -41,8 +41,8 @@ START_WORDING = {
     WarrantyStart.STARTUP: [r"start.?up", r"commission", r"energi[sz]"],
     WarrantyStart.SALE: [r"sale", r"invoice", r"purchase"],
 }
-RULE_WORDING = {WarrantyRule.FIRST: [r"first", r"earlier", r"earliest", r"sooner"],
-                WarrantyRule.LATER: [r"later", r"\blast\b", r"latest"]}
+RULE_WORDING = {WarrantyRule.FIRST: [r"first", r"earlier", r"earliest", r"sooner", r"lesser", r"shorter"],
+                WarrantyRule.LATER: [r"later", r"\blast\b", r"latest", r"greater", r"longer"]}
 
 SYSTEM_PROMPT = """You extract equipment storage rules and warranty terms from manufacturer documents.
 Return ONE JSON object. Use only what the document states; never infer or guess.
@@ -140,6 +140,30 @@ THRESHOLD_WORDING = [r"stor", r"\bbeyond\b", r"\bbetween\b", r"(more|longer) tha
                      r"\bover\b", r"\bup to\b"]
 
 
+_NUM_TOKEN = re.compile(r"\d+(?:\.\d+)?|\b(?:" + "|".join(_NUMBER_WORDS) + r")\b")
+
+
+def _warranty_pairing_error(quote: str, values: set[float], starts: list[str]) -> str | None:
+    """In "18 months from delivery or 12 months from startup", each start event belongs to the number
+    just before it (or, if none, the one just after). The claimed number must own the claimed event."""
+    text = normalize(quote)
+    tokens = [(m.start(), m.end(), float(_NUMBER_WORDS.get(m.group(), 0) or m.group()))
+              for m in _NUM_TOKEN.finditer(text)]
+    if not tokens:
+        return None
+    owners = []
+    for pattern in starts:
+        for m in re.finditer(pattern, text):
+            before = [t for t in tokens if t[1] <= m.start()]
+            owner = before[-1] if before else next(t for t in tokens if t[0] >= m.end())
+            # "twelve (12) months": the same value written twice counts as one number.
+            owners.append(owner[2])
+    if owners and not values & set(owners):
+        return (f"in this quote the {'/'.join(starts)} event goes with "
+                f"{', '.join(f'{v:g}' for v in sorted(set(owners)))}, not {', '.join(f'{v:g}' for v in sorted(values))}")
+    return None
+
+
 def _refresh_column_error(quote: str, temp_c: float, interval: float) -> str | None:
     """Storage tables list temperature, then storage time, then other columns (e.g. "+40 / +104  3  1.5",
     where 1.5 is the OCV audit interval). In a bare table row the interval must be the first value after
@@ -214,8 +238,11 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
         # "one year from shipment" states 12 months as 1 year: accept either form.
         quote_text = str(coerce_quote(c.get("quote")) or "").lower()
         nums = [wc.months // 12] if wc.months % 12 == 0 and "year" in quote_text else [wc.months]
-        if keep("warranty_clock", f"{wc.months} months after {wc.starts.value}",
-                _ev(doc, c, nums=nums, words=START_WORDING[wc.starts])):
+        result = _ev(doc, c, nums=nums, words=START_WORDING[wc.starts])
+        if isinstance(result, Evidence):
+            result = _warranty_pairing_error(result.quote, {float(wc.months), *map(float, nums)},
+                                             START_WORDING[wc.starts]) or result
+        if keep("warranty_clock", f"{wc.months} months after {wc.starts.value}", result):
             clocks.append(wc)
 
     for c in _as_list(raw.get("warranty_clocks")):

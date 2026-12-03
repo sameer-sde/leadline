@@ -153,8 +153,10 @@ def verifier_off() -> Iterator[None]:
     def trust_rule(doc, item, *a, **k):
         return trust(doc, None, item.get("quote"))
 
-    saved = (eq.check_evidence, eq.coerce_quote, eq.coerce_page, er._ev, er._refresh_column_error)
+    saved = (eq.check_evidence, eq.coerce_quote, eq.coerce_page, er._ev, er._refresh_column_error,
+             er._warranty_pairing_error)
     er._refresh_column_error = lambda *a: None
+    er._warranty_pairing_error = lambda *a: None
     eq.check_evidence = trust
     eq.coerce_quote = lambda q: coerce_quote(q) or "(no quote)"
     eq.coerce_page = lambda p: coerce_page(p) or 1
@@ -162,7 +164,8 @@ def verifier_off() -> Iterator[None]:
     try:
         yield
     finally:
-        eq.check_evidence, eq.coerce_quote, eq.coerce_page, er._ev, er._refresh_column_error = saved
+        (eq.check_evidence, eq.coerce_quote, eq.coerce_page, er._ev, er._refresh_column_error,
+         er._warranty_pairing_error) = saved
 
 
 def gold_facts(case: Case, doc: Document) -> dict[str, str]:
