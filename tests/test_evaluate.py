@@ -82,3 +82,16 @@ def test_facts_skip_equipment_name():
     from leadline.extract_quote import ExtractedField, QuoteExtraction
     q = QuoteExtraction(doc_id="d", doc_sha256="x", accepted=[ExtractedField(name="equipment", value="SWBD")])
     assert facts(q) == {}
+
+
+@needs_docs
+def test_recorded_gemini_audit_column_mixup_is_stopped():
+    """Live run, gemini-3.5-flash-lite, 2026-12-03: in the row "+40 / +104  3  1.5" the model took 1.5
+    (OCV audit interval) as the storage time. The quote is real; the column is wrong."""
+    case = next((c for c in CASES if c.name == "enersys-opzv-hybrid-guide.rules"), None)
+    if case is None:
+        pytest.skip("hybrid guide not downloaded")
+    raw = {"battery_refresh": [{"max_temp_c": 40, "interval": {"low": 1.5, "high": 1.5, "unit": "months"},
+                                "quote": "+40 / +104 3 1.5", "page": 2}]}
+    r = evaluate_raw(case, load_document(case.path), raw)
+    assert r.unverified.wrong == 1 and r.verified.wrong == 0

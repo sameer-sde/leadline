@@ -16,6 +16,7 @@ import re
 
 from pydantic import BaseModel
 
+from leadline.citations import normalize
 from leadline.evidence import Evidence, check_evidence, coerce_page, coerce_quote
 from leadline.extract_quote import _duration
 from leadline.llm import LLM, LLMError, Usage
@@ -139,6 +140,22 @@ THRESHOLD_WORDING = [r"stor", r"\bbeyond\b", r"\bbetween\b", r"(more|longer) tha
                      r"\bover\b", r"\bup to\b"]
 
 
+def _refresh_column_error(quote: str, temp_c: float, interval: float) -> str | None:
+    """Storage tables list temperature, then storage time, then other columns (e.g. "+40 / +104  3  1.5",
+    where 1.5 is the OCV audit interval). In a bare table row the interval must be the first value after
+    the temperature; in prose it must sit next to a time unit ("3 months at 104°F")."""
+    text = normalize(quote)
+    if re.search(rf"(?<![\d.]){interval:g}\s*(months?|mo\b|weeks?|days?|years?)", text):
+        return None
+    temps = {round(temp_c, 1), round(temp_c * 9 / 5 + 32, 1)}
+    seq = [float(m) for m in re.findall(r"\d+(?:\.\d+)?", text)]
+    rest = [n for n in seq if round(n, 1) not in temps]
+    if rest and rest[0] != interval:
+        return (f"in this table row {interval:g} is not in the storage-time column "
+                f"(the value after the temperature is {rest[0]:g})")
+    return None
+
+
 def _period_check(raw: dict, d) -> tuple[list[float], list[str]]:
     """Numbers and wording that must support a periodic interval."""
     quote = str(coerce_quote(raw.get("quote")) or "").lower()
@@ -225,8 +242,11 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
         rb = RefreshBand(max_temp_c=float(b["max_temp_c"]), interval=d)
         if rb in rules.battery_refresh:
             return
-        if keep("battery_refresh", f"every {d.describe()} at up to {rb.max_temp_c:g} C",
-                _ev(doc, b, nums=_numbers(rb.max_temp_c) + _raw_numbers(b["interval"]))):
+        result = _ev(doc, b, nums=_numbers(rb.max_temp_c) + _raw_numbers(b["interval"]))
+        if isinstance(result, Evidence):
+            col = _refresh_column_error(result.quote, rb.max_temp_c, max(_raw_numbers(b["interval"])))
+            result = col or result
+        if keep("battery_refresh", f"every {d.describe()} at up to {rb.max_temp_c:g} C", result):
             rules.battery_refresh.append(rb)
 
     for b in _as_list(raw.get("battery_refresh")):
