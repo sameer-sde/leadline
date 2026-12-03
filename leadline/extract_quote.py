@@ -43,6 +43,19 @@ APPROVAL_EXCLUDED_WORDING = [r"contingent (up)?on (the )?(customer|owner|buyer)?
                              r"subject to (the )?(customer|owner|buyer) approval",
                              r"(customer|owner|buyer) (drawing )?approval (time|in the timeframe)",
                              r"does not include .{0,30}approval", r"excluding .{0,30}approval"]
+# What a duration must be called, in the quote or the heading above it (a table column header).
+DURATION_WORDING = {
+    "lead_time": [r"lead.?time", r"\baro\b", r"ship", r"deliver", r"weeks? (after|from)", r"ready"],
+    # Stacked table headers come out interleaved ("approval initial total lead units per drawings"),
+    # so allow a few words between "approval" and "drawings".
+    "drawings_after_po": [r"approval drawing", r"approval\b.{0,40}\bdrawings", r"drawings? (will be )?(submitted|issued|provided)",
+                          r"submittal drawing", r"shop drawing", r"drawings? for approval"],
+    "rtm_after_approval": [r"release (to|for) manufactur", r"\brtm\b", r"release (to|for) (production|fabricat)"],
+    "deposit_after_po": [r"deposit", r"down ?payment", r"advance payment"],
+    "assumed_review": [r"approval time", r"(review|approval) period", r"approv\w* within", r"review\w* within",
+                       r"return(ed)? (of )?(approved )?drawings within", r"(customer|owner|buyer) review time"],
+    "acceptance_after_po": [r"accept", r"contract start"],
+}
 DURATION_FIELDS = ["lead_time", "drawings_after_po", "rtm_after_approval", "deposit_after_po", "assumed_review",
                    "acceptance_after_po"]
 
@@ -62,6 +75,9 @@ Fields:
 - lead_time: time from the trigger until the equipment is ready to ship or delivered.
   {"low": number, "high": number, "unit": "days"|"working_days"|"weeks"|"months", "quote", "page"}
   For a single value set low = high. For "up to N" set low = high = N.
+  Lead-time tables: read every column header. "Total lead time" is lead_time; an "Approval drawings" column
+  is drawings_after_po. Only fill assumed_review or rtm_after_approval when a header or sentence names them.
+  For a table row, quote the row itself.
 - lead_time_ends: {"value": "ready_to_ship" or "delivered", "quote", "page"}
 - drawings_after_po: when the vendor submits approval drawings after the order. Same shape as lead_time.
 - rtm_after_approval: time from approved drawings to release to manufacture. Same shape as lead_time.
@@ -140,13 +156,14 @@ def _check(doc: Document, name: str, raw: dict) -> ExtractedField:
         if name in DURATION_FIELDS:
             value = _duration(raw)
             nums = [value.low, value.high]
-            ev = check_evidence(doc, page, quote, must_contain_numbers=nums)
+            ev = check_evidence(doc, page, quote, must_contain_numbers=nums,
+                                must_match_any=DURATION_WORDING[name], allow_context=True)
         elif name == "trigger":
             value = ClockTrigger(raw["value"])
             ev = check_evidence(doc, page, quote, must_match_any=TRIGGER_WORDING.get(value, []))
         elif name == "lead_time_ends":
             value = LeadTimeEnd(raw["value"])
-            ev = check_evidence(doc, page, quote, must_match_any=END_WORDING[value])
+            ev = check_evidence(doc, page, quote, must_match_any=END_WORDING[value], allow_context=True)
         elif name == "valid_until":
             value = date.fromisoformat(raw["value"])
             ev = check_evidence(doc, page, quote, must_contain_numbers=_date_numbers(value))

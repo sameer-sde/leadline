@@ -55,7 +55,8 @@ def good_response(**overrides) -> dict:
                       "page": 2},
         "lead_time_ends": {"value": "ready_to_ship", "quote": "Switchgear Ready for Shipment", "page": 2},
         "drawings_after_po": {"low": 4, "high": 6, "unit": "week",
-                              "quote": "4 to 6 weeks after receipt of purchase order", "page": 2},
+                              "quote": "Approval Drawings - Class I & II: 4 to 6 weeks after receipt of purchase order",
+                              "page": 2},
         "assumed_review": {"low": 2, "high": 2, "unit": "weeks",
                            "quote": "Customer drawing approval time: 2 weeks", "page": 2},
         "valid_until": {"value": "2026-12-20", "quote": "Price valid until December 20, 2026", "page": 1},
@@ -168,3 +169,10 @@ def test_parse_json_tolerates_fences():
 
 def test_numbers_in_reads_digits_and_words():
     assert {18.0, 12.0} <= numbers_in("eighteen months after shipment or 12 months after start-up")
+
+
+def test_label_from_the_line_above_is_accepted_with_lower_confidence(quote_doc):
+    partial = good_response(drawings_after_po={"low": 4, "high": 6, "unit": "weeks",
+                                               "quote": "4 to 6 weeks after receipt of purchase order", "page": 2})
+    ev = extract_quote(quote_doc, StubLLM(partial)).field("drawings_after_po").evidence
+    assert ev.via_context and ev.confidence == 0.85

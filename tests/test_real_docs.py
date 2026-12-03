@@ -70,3 +70,23 @@ def test_table_header_split_across_lines_is_not_a_quote():
               "lead_time_ends": {"value": "ready_to_ship", "quote": "Initial Shipment", "page": 3}}
     ex = extract_quote(doc, StubLLM(answer))
     assert [f.name for f in ex.rejected] == ["lead_time_ends"]
+
+
+@pytest.mark.skipif(not PALO_ALTO.exists(), reason="run scripts/fetch_docs.py to download")
+def test_gemini_column_mixup_on_real_table_is_caught():
+    """Replays a real gemini-3.5-flash-lite answer on this PDF (2026-12-03). It read the row
+    'UL 891 SWBD 6 28 34' as assumed_review = 6 weeks and rtm_after_approval = 28 weeks. The numbers
+    are in the row, but the column headers are 'Approval Drawings' and 'Initial Shipment Lead time',
+    so both labels must be rejected, while 6 weeks of approval drawings is accepted."""
+    doc = load_document(PALO_ALTO)
+    row = "     UL 891 SWBD       6            28           34            1-3"
+    answer = {
+        "lead_time": {"low": 34, "high": 34, "unit": "weeks", "quote": row, "page": 3},
+        "assumed_review": {"low": 6, "high": 6, "unit": "weeks", "quote": row, "page": 3},
+        "rtm_after_approval": {"low": 28, "high": 28, "unit": "weeks", "quote": row, "page": 3},
+        "drawings_after_po": {"low": 6, "high": 6, "unit": "weeks", "quote": row, "page": 3},
+    }
+    ex = extract_quote(doc, StubLLM(answer))
+    assert {f.name for f in ex.rejected} == {"assumed_review", "rtm_after_approval"}
+    drawings = ex.field("drawings_after_po").evidence
+    assert drawings.via_context and drawings.confidence == 0.85

@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from enum import Enum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from leadline.citations import CitationStatus, check_citation, normalize
 from leadline.pdf_reader import Document
@@ -43,6 +43,7 @@ class Evidence(BaseModel):
     start: int | None = None
     end: int | None = None
     detail: str = ""
+    via_context: bool = Field(False, description="Wording found just above the quote (e.g. a table header)")
 
     @property
     def accepted(self) -> bool:
@@ -64,9 +65,19 @@ def numbers_in(text: str) -> set[float]:
     return found
 
 
+CONTEXT_CHARS = 900  # how far above a quote to look for a table header or section title
+CONTEXT_PENALTY = 0.1
+
+
 def check_evidence(doc: Document, page: int, quote: str,
-                   must_contain_numbers: list[float] = (), must_match_any: list[str] = ()) -> Evidence:
-    """Run the citation and support checks for one extracted value."""
+                   must_contain_numbers: list[float] = (), must_match_any: list[str] = (),
+                   allow_context: bool = False) -> Evidence:
+    """Run the citation and support checks for one extracted value.
+
+    With allow_context, wording that names the value may instead appear in the text just above the
+    quote on the same page. That covers table rows ("UL 891 SWBD 6 28 34"), whose meaning comes from
+    the column headers above them. Such evidence is accepted with slightly lower confidence.
+    """
     cit = check_citation(doc, page, quote)
     status: EvidenceStatus
     detail = cit.detail
@@ -90,12 +101,20 @@ def check_evidence(doc: Document, page: int, quote: str,
         return Evidence(doc_id=doc.doc_id, page=cited_page, quote=quote, status=EvidenceStatus.UNSUPPORTED,
                         confidence=0.0, start=start, end=end,
                         detail=f"value uses {missing} but the quote doesn't contain it")
+    via_context = False
     if must_match_any:
         q = normalize(quote)
         if not any(re.search(p, q) for p in must_match_any):
-            return Evidence(doc_id=doc.doc_id, page=cited_page, quote=quote, status=EvidenceStatus.UNSUPPORTED,
-                            confidence=0.0, start=start, end=end,
-                            detail="the quote doesn't use any wording that states this value")
+            above = normalize(doc.page(cited_page).text[max(0, (start or 0) - CONTEXT_CHARS):start or 0])
+            if allow_context and any(re.search(p, above) for p in must_match_any):
+                via_context = True
+                detail = (detail + "; " if detail else "") + "meaning taken from the heading above the quote"
+            else:
+                return Evidence(doc_id=doc.doc_id, page=cited_page, quote=quote, status=EvidenceStatus.UNSUPPORTED,
+                                confidence=0.0, start=start, end=end,
+                                detail="neither the quote nor the heading above it states this value"
+                                if allow_context else "the quote doesn't use any wording that states this value")
 
+    confidence = CONFIDENCE[status] - (CONTEXT_PENALTY if via_context else 0.0)
     return Evidence(doc_id=doc.doc_id, page=cited_page, quote=quote, status=status,
-                    confidence=CONFIDENCE[status], start=start, end=end, detail=detail)
+                    confidence=round(confidence, 2), start=start, end=end, detail=detail, via_context=via_context)
