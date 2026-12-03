@@ -88,9 +88,6 @@ DOCS: list[Doc] = [
         "https://durham.ca/en/resources/Facilities-DCAM/Section-01-33-00---Submittal-Procedures.docx"),
 
     # --- Warranty terms: Holdover --------------------------------------------
-    Doc("schneider-us-terms-of-sale", "warranty", "pdf",
-        "Schneider Electric US standard terms and conditions of sale (commissioning vs 18 months from shipment)",
-        "https://query.prod.cms.rt.microsoft.com/cms/api/am/binary/RW1oEPw"),
     Doc("abb-us-terms", "warranty", "html",
         "ABB Electrification US terms (12 months after installation or 18 months after shipment)",
         "https://electrification.us.abb.com/terms"),

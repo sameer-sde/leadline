@@ -15,7 +15,7 @@ import dataclasses
 
 from pydantic import BaseModel
 
-from leadline.evidence import Evidence, check_evidence
+from leadline.evidence import Evidence, check_evidence, coerce_page, coerce_quote
 from leadline.extract_quote import _duration
 from leadline.llm import LLM, LLMError, Usage
 from leadline.pdf_reader import Document
@@ -58,7 +58,8 @@ Fields:
   actions required once equipment has been stored longer than a duration.
 - periodic_tasks: [{"every": {"low", "high", "unit"}, "action": text, "quote", "page"}]
   tasks repeated at a fixed interval during storage.
-Units: "days", "working_days", "weeks" or "months".
+Units: "days", "working_days", "weeks" or "months". Always fill both "low" and "high" (equal if one value).
+"page" is a number. Return each rule once, even if the document repeats it.
 """
 
 
@@ -112,11 +113,18 @@ def _numbers(*xs: float | None) -> list[float]:
     return [abs(float(x)) for x in xs if x is not None]
 
 
-def _ev(doc: Document, item: dict, nums=(), words=()) -> Evidence | str:
-    quote, page = item.get("quote"), item.get("page")
-    if not isinstance(quote, str) or not isinstance(page, int):
+def _raw_numbers(raw: dict) -> list[float]:
+    """The numbers as the model read them from the document (before years become months)."""
+    vals = [raw.get("low"), raw.get("high"), raw.get("value")]
+    return sorted({abs(float(v)) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)})
+
+
+def _ev(doc: Document, item: dict, nums=(), words=(), allow_context: bool = False) -> Evidence | str:
+    quote, page = coerce_quote(item.get("quote")), coerce_page(item.get("page"))
+    if quote is None or page is None:
         return "missing quote or page"
-    ev = check_evidence(doc, page, quote, must_contain_numbers=list(nums), must_match_any=list(words))
+    ev = check_evidence(doc, page, quote, must_contain_numbers=list(nums), must_match_any=list(words),
+                        allow_context=allow_context)
     return ev if ev.accepted else (ev.detail or ev.status.value)
 
 
@@ -154,8 +162,13 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
 
     def clock(c):
         wc = WarrantyClock(months=int(c["months"]), starts=WarrantyStart(c["starts"]))
+        if wc in clocks:
+            return  # the same clause repeated (e.g. once per site in a multi-site quote)
+        # "one year from shipment" states 12 months as 1 year: accept either form.
+        quote_text = str(coerce_quote(c.get("quote")) or "").lower()
+        nums = [wc.months // 12] if wc.months % 12 == 0 and "year" in quote_text else [wc.months]
         if keep("warranty_clock", f"{wc.months} months after {wc.starts.value}",
-                _ev(doc, c, nums=_numbers(wc.months), words=START_WORDING[wc.starts])):
+                _ev(doc, c, nums=nums, words=START_WORDING[wc.starts])):
             clocks.append(wc)
 
     for c in _as_list(raw.get("warranty_clocks")):
@@ -180,8 +193,10 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
     def band(b):
         d = _duration(b["interval"])
         rb = RefreshBand(max_temp_c=float(b["max_temp_c"]), interval=d)
+        if rb in rules.battery_refresh:
+            return
         if keep("battery_refresh", f"every {d.describe()} at up to {rb.max_temp_c:g} C",
-                _ev(doc, b, nums=_numbers(rb.max_temp_c, d.low, d.high))):
+                _ev(doc, b, nums=_numbers(rb.max_temp_c) + _raw_numbers(b["interval"]))):
             rules.battery_refresh.append(rb)
 
     for b in _as_list(raw.get("battery_refresh")):
@@ -199,9 +214,10 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
     if isinstance(raw.get("space_heaters"), dict):
         def heaters(h):
             watts = h.get("watts_per_section")
-            words = [r"heater"]
+            # "A minimum of 200 watts of heat per section" sits under a paragraph about heaters.
+            words = [r"heater", r"watts? of heat"]
             if keep("space_heaters", "required" + (f", {watts} W per section" if watts else ""),
-                    _ev(doc, h, nums=_numbers(watts), words=words)):
+                    _ev(doc, h, nums=_numbers(watts), words=words, allow_context=True)):
                 rules.space_heaters_required = bool(h.get("required", True))
                 rules.heater_watts_per_section = float(watts) if watts is not None else None
         safe("space_heaters", raw["space_heaters"], heaters)
@@ -209,8 +225,10 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
     def threshold(t):
         d = _duration(t["after"])
         it = InspectionThreshold(stored_longer_than=d, action=str(t["action"]).strip())
+        if any(x.stored_longer_than == d for x in rules.inspection_thresholds):
+            return
         if keep("inspection_threshold", f"after {d.describe()}: {it.action}",
-                _ev(doc, t, nums=_numbers(d.low, d.high))):
+                _ev(doc, t, nums=_raw_numbers(t["after"]))):
             rules.inspection_thresholds.append(it)
 
     for t in _as_list(raw.get("inspection_thresholds")):
@@ -219,7 +237,9 @@ def extract_rules(doc: Document, llm: LLM, item_hint: str | None = None) -> Extr
     def periodic(p):
         d = _duration(p["every"])
         pt = PeriodicTask(every=d, action=str(p["action"]).strip())
-        if keep("periodic_task", f"every {d.describe()}: {pt.action}", _ev(doc, p, nums=_numbers(d.low, d.high))):
+        if pt in rules.periodic_tasks:
+            return
+        if keep("periodic_task", f"every {d.describe()}: {pt.action}", _ev(doc, p, nums=_raw_numbers(p["every"]))):
             rules.periodic_tasks.append(pt)
 
     for p in _as_list(raw.get("periodic_tasks")):
@@ -274,8 +294,9 @@ def merge_rules(parts: list[ExtractedRules]) -> ExtractedRules:
         r.space_heaters_required |= p.rules.space_heaters_required
         if p.rules.heater_watts_per_section:
             r.heater_watts_per_section = max(r.heater_watts_per_section or 0, p.rules.heater_watts_per_section)
-        r.inspection_thresholds += p.rules.inspection_thresholds
-        r.periodic_tasks += p.rules.periodic_tasks
+        r.inspection_thresholds += [t for t in p.rules.inspection_thresholds
+                                    if all(x.stored_longer_than != t.stored_longer_than for x in r.inspection_thresholds)]
+        r.periodic_tasks += [t for t in p.rules.periodic_tasks if t not in r.periodic_tasks]
 
     warranties = [(p.warranty, p.doc_id) for p in parts if p.warranty]
     if warranties:

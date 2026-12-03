@@ -69,6 +69,28 @@ CONTEXT_CHARS = 900  # how far above a quote to look for a table header or secti
 CONTEXT_PENALTY = 0.1
 
 
+def coerce_page(value) -> int | None:
+    """Models send page numbers as 3, "3", "p. 3" or "Page 3"; accept them all."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        m = re.search(r"\d+", value)
+        return int(m.group()) if m else None
+    return None
+
+
+def coerce_quote(value) -> str | None:
+    if isinstance(value, str) and value.strip():
+        return value
+    if isinstance(value, list) and value and all(isinstance(v, str) for v in value):
+        return value[0]  # several quotes: check the first; one verified quote is enough
+    return None
+
+
 def check_evidence(doc: Document, page: int, quote: str,
                    must_contain_numbers: list[float] = (), must_match_any: list[str] = (),
                    allow_context: bool = False) -> Evidence:

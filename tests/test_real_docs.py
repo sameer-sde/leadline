@@ -18,6 +18,8 @@ from tests.test_extract_quote import StubLLM
 
 DOCS = Path(__file__).resolve().parent.parent / "data" / "docs"
 PALO_ALTO = DOCS / "quote" / "palo-alto-iem-switchboard.pdf"
+OPZV = DOCS / "battery" / "enersys-opzv-iom-amer.pdf"
+SURESET = DOCS / "switchgear" / "schneider-sureset-storage.pdf"
 
 
 @pytest.mark.skipif(not PALO_ALTO.exists(), reason="run scripts/fetch_docs.py to download")
@@ -90,3 +92,63 @@ def test_gemini_column_mixup_on_real_table_is_caught():
     assert {f.name for f in ex.rejected} == {"assumed_review", "rtm_after_approval"}
     drawings = ex.field("drawings_after_po").evidence
     assert drawings.via_context and drawings.confidence == 0.85
+
+
+@pytest.mark.skipif(not OPZV.exists(), reason="run scripts/fetch_docs.py to download")
+def test_enersys_opzv_refresh_rules_verify_against_real_text():
+    from leadline.extract_rules import extract_rules
+    doc = load_document(OPZV)
+    answer = {"battery_refresh": [
+        {"max_temp_c": 20, "interval": {"low": 12, "high": 12, "unit": "months"},
+         "quote": "12 months at 68°F (20°C)", "page": 2},
+        {"max_temp_c": 30, "interval": {"low": 6, "high": 6, "unit": "months"},
+         "quote": "6 months at 86°F (30°C)", "page": 2},
+        {"max_temp_c": 40, "interval": {"low": 3, "high": 3, "unit": "months"},
+         "quote": "3 months at 104°F (40°C)", "page": 2},
+        # A plausible-looking rule the manual does not contain.
+        {"max_temp_c": 25, "interval": {"low": 9, "high": 9, "unit": "months"},
+         "quote": "9 months at 77°F (25°C)", "page": 2}]}
+    ex = extract_rules(doc, StubLLM(answer))
+    assert [b.max_temp_c for b in ex.rules.battery_refresh] == [20, 30, 40]
+    assert [r.field for r in ex.rejected] == ["battery_refresh"]
+
+
+@pytest.mark.skipif(not (PALO_ALTO.exists() and OPZV.exists()), reason="run scripts/fetch_docs.py to download")
+def test_real_model_output_formats_are_accepted():
+    """Replays the formats gemini-3.5-flash-lite actually returned on 2026-12-03: page numbers as
+    strings, only "high" filled in, "years" as a unit, and the warranty clause repeated once per site."""
+    from leadline.extract_rules import extract_rules
+    from leadline.holdover import WarrantyStart
+    terms = extract_rules(load_document(PALO_ALTO), StubLLM({"warranty_clocks": [
+        {"months": 12, "starts": "shipment", "quote": "IEM standard warranty is one year from the date of shipment",
+         "page": str(n)} for n in (5, 13, 21, 29, 37, 45, 53)]}))
+    assert terms.warranty.clocks == [terms.warranty.clocks[0]] and terms.warranty.clocks[0].months == 12
+    assert terms.warranty.clocks[0].starts is WarrantyStart.SHIPMENT
+
+    battery = extract_rules(load_document(OPZV), StubLLM({
+        "battery_refresh": [{"max_temp_c": 20, "interval": {"low": None, "high": 12, "unit": "months"},
+                             "quote": "■ 12 months at 68°F (20°C)", "page": "2"}],
+        "periodic_tasks": [{"every": {"low": None, "high": 1, "unit": "years"}, "action": "record cell voltages",
+                            "quote": "12 months at 68°F (20°C)", "page": "Page 2"}]}))
+    assert battery.rules.battery_refresh[0].interval.low == 12
+    # "1 year" claimed against a quote that says 12 months: the number 1 isn't there, so it's rejected.
+    assert [r.field for r in battery.rejected] == ["periodic_task"]
+
+
+@pytest.mark.skipif(not SURESET.exists(), reason="save the SureSeT storage page as PDF (see fetch_docs.py)")
+def test_schneider_sureset_storage_rules_verify():
+    from leadline.extract_rules import extract_rules
+    doc = load_document(SURESET)
+    ex = extract_rules(doc, StubLLM({
+        "max_humidity_pct": {"value": 75, "quote": "dry (75% or less relative humidity)", "page": 4},
+        "space_heaters": {"required": True, "watts_per_section": 200,
+                          "quote": "minimum of 200 watts of heat per section", "page": 4},
+        "inspection_thresholds": [
+            {"after": {"low": 6, "high": 12, "unit": "months"}, "action": "Basic preventive maintenance",
+             "quote": "Between 6 and 12 months, perform basic level preventive maintenance", "page": 6},
+            {"after": {"low": 12, "high": 12, "unit": "months"}, "action": "Schneider Electric check-up",
+             "quote": "Beyond 12 months, contact the local Schneider Electric Service representative", "page": 6}],
+    }))
+    assert not ex.rejected, [(r.field, r.reason) for r in ex.rejected]
+    assert ex.rules.max_humidity_pct == 75 and ex.rules.heater_watts_per_section == 200
+    assert len(ex.rules.inspection_thresholds) == 2

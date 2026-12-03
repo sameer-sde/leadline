@@ -122,3 +122,22 @@ def test_plain_text_pages_split_on_form_feed(tmp_path):
 
 def test_normalize_handles_ligatures_and_spaces():
     assert normalize("conﬁrmed  delivery") == "confirmed delivery"
+
+
+def test_html_terms_page_is_read_and_citable(tmp_path):
+    path = tmp_path / "terms.html"
+    path.write_text("<html><head><style>p{}</style><script>var x=1;</script></head><body>"
+                    "<nav>Menu Home Products</nav><h1>Terms</h1>"
+                    "<p>Warranty: the warranty period ends twelve (12) months after installation or "
+                    "eighteen (18) months after shipment, whichever first occurs.</p>"
+                    "<p>Prices are valid for 30 days &amp; exclude taxes.</p></body></html>")
+    doc = load_document(path)
+    text = doc.page(1).text
+    assert "var x" not in text and "Menu Home" not in text and "& exclude" in text
+    assert check_citation(doc, 1, "eighteen (18) months after shipment, whichever first occurs").ok
+
+
+def test_long_html_is_split_into_pages():
+    from leadline.pdf_reader import html_to_pages
+    pages = html_to_pages("".join(f"<p>Clause {i}: " + "x" * 400 + "</p>" for i in range(20)), page_chars=1000)
+    assert len(pages) > 5 and all(len(p) <= 1300 for p in pages)

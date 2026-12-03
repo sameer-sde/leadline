@@ -15,7 +15,7 @@ from datetime import date
 from pydantic import BaseModel
 
 from leadline.citations import normalize
-from leadline.evidence import Evidence, check_evidence
+from leadline.evidence import Evidence, check_evidence, coerce_page, coerce_quote
 from leadline.llm import LLM, LLMError, Usage
 from leadline.pdf_reader import Document
 from leadline.quote_clock import ClockTrigger, LeadTimeEnd, QuoteTerms
@@ -133,12 +133,19 @@ _UNIT_ALIASES = {
     "business_days": "working_days", "workdays": "working_days",
     "week": "weeks", "wks": "weeks", "wk": "weeks", "month": "months",
 }
+_MONTHS_PER = {"year": 12, "years": 12, "yr": 12, "yrs": 12}
 
 
 def _duration(raw: dict) -> Duration:
-    low = float(raw["low"])
-    high = float(raw["high"]) if raw.get("high") is not None else low
+    """Model durations: {"low", "high", "unit"}; one end may be missing; years become months."""
+    low, high = raw.get("low"), raw.get("high")
+    if low is None and high is None and raw.get("value") is not None:
+        low = high = raw["value"]
+    low = float(high if low is None else low)
+    high = float(low if high is None else high)
     unit = str(raw["unit"]).strip().lower()
+    if unit in _MONTHS_PER:
+        return Duration(low=low * 12, high=high * 12, unit=Unit.MONTHS)
     return Duration(low=low, high=high, unit=Unit(_UNIT_ALIASES.get(unit, unit)))
 
 
@@ -148,8 +155,8 @@ def _date_numbers(d: date) -> list[float]:
 
 def _check(doc: Document, name: str, raw: dict) -> ExtractedField:
     """Validate one raw field from the model and attach checked evidence."""
-    quote, page = raw.get("quote"), raw.get("page")
-    if not isinstance(quote, str) or not isinstance(page, int):
+    quote, page = coerce_quote(raw.get("quote")), coerce_page(raw.get("page"))
+    if quote is None or page is None:
         return ExtractedField(name=name, value=raw.get("value"), error="missing quote or page")
 
     try:
