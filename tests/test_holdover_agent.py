@@ -224,3 +224,17 @@ def test_warranty_number_must_belong_to_its_start_event():
     assert _warranty_pairing_error("one year from the date of shipment", {12.0, 1.0}, START_WORDING[S.SHIPMENT]) is None
     assert _warranty_pairing_error("Warranty begins at shipment and runs for 12 months", {12.0},
                                    START_WORDING[S.SHIPMENT]) is None
+
+
+def test_order_window_reads_the_warranty_in_the_quote_itself(tmp_path, monkeypatch):
+    """The IEM quote carries "one year from the date of shipment" in its own terms: no separate
+    terms document is needed for the warranty floor."""
+    quote = make_pdf(tmp_path / "abb-quote.pdf",
+                     [PAGE_1, PAGE_2, "Warranty. Twelve (12) months from the date of shipment."])
+    monkeypatch.setitem(RESPONSES, "abb-quote", {"warranty_clocks": [
+        {"months": 12, "starts": "shipment", "quote": "Twelve (12) months from the date of shipment", "page": 3}]})
+    project = ProjectTerms(required_on_site=date(2027, 6, 1), as_of=date(2026, 12, 3),
+                           review=Duration.of(2, "weeks"), transit=Duration.of(1, "weeks"))
+    w = order_window(quote, [], project, energization=date(2028, 1, 1), llm=RoutingStub())
+    assert w.earliest_ship == date(2028, 1, 1)          # ship no earlier than power-on keeps 12 months
+    assert w.verdict.startswith("No safe window")

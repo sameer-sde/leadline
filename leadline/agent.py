@@ -241,7 +241,10 @@ def order_window(quote_pdf: str | Path, rule_docs: list[str | Path], project: Pr
     """When to commit: no later than Quote Clock's latest safe PO, no earlier than the date that
     would make the equipment arrive early enough to burn warranty or trigger storage work."""
     qa = analyze_quote(quote_pdf, project, llm, item_hint=item_hint)
-    rules = extract_rules_from(rule_docs, llm, item_hint=item_hint) if rule_docs else ExtractedRules(doc_id="none")
+    # The quote's own terms often carry the warranty clock ("one year from the date of shipment"),
+    # so it is always read for rules too, alongside any manuals given.
+    paths = [Path(quote_pdf)] + [Path(d) for d in rule_docs if Path(d).resolve() != Path(quote_pdf).resolve()]
+    rules = extract_rules_from(paths, llm, item_hint=item_hint)
     floor = earliest_sensible_ship(rules.warranty, rules.rules, energization, project.transit, min_warranty_months)
 
     latest = qa.result.latest_safe_po if qa.result else None

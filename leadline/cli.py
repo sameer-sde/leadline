@@ -89,7 +89,7 @@ def _print_holdover(a: HoldoverAnalysis) -> None:
 def _print_window(w: OrderWindow) -> None:
     print(f"\n{w.equipment}: {w.verdict}")
     print(f"  Latest safe PO:      {w.latest_safe_po}")
-    print(f"  Earliest sensible PO: {w.earliest_sensible_po}")
+    print(f"  Earliest sensible PO: {w.earliest_sensible_po or 'no limit found'}")
     if w.earliest_ship:
         print(f"  Earliest ship {w.earliest_ship}: {'; '.join(w.earliest_ship_reasons)}")
     for c in w.conflicts:
