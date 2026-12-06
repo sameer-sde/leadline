@@ -299,6 +299,13 @@ scripts/             document download, evaluation, demo
 tests/               98 tests, including replays of real model mistakes
 ```
 
+## Team
+
+- Sameer Ahmed
+- Bhukya Narender
+- Sumaiah
+- Anjali
+
 ## License
 
 MIT
