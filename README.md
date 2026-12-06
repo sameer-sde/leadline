@@ -306,10 +306,12 @@ tests/               99 tests, including replays of real model mistakes
 
 ## Team
 
-- Sameer Ahmed
-- Bhukya Narender
-- Sumaiah
-- B. Shiva Pushpa Anjali
+| Name | College | Course |
+|---|---|---|
+| Sameer Ahmed | Osmania University, Hyderabad | B.Tech CSE, 3rd year |
+| Bhukya Narender | Indian Institute of Technology Jodhpur | B.Tech Materials Engineering, 3rd year |
+| Sumaiah | Gokaraju Lailavathi Engineering College, Hyderabad | B.Tech CSE, 3rd year |
+| B. Shiva Pushpa Anjali | Gokaraju Lailavathi Engineering College, Hyderabad | B.Tech CSE, 3rd year |
 
 ## License
 
