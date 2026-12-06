@@ -29,7 +29,7 @@ and a site often waits months for utility power after the equipment arrives.
 
 > 🏆 **Kaya AI Grand Challenge** · Track 03, Vertical Agents · Student division · a suite of specialists for Amber, served over MCP
 
-[![Leadline demo video](https://img.youtube.com/vi/bxzKSafjegQ/maxresdefault.jpg)](https://youtu.be/bxzKSafjegQ)
+[![Watch the Leadline demo video](docs/video-thumb.png)](https://youtu.be/bxzKSafjegQ)
 
 ## ✨ Highlights
 
