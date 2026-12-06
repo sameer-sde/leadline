@@ -18,7 +18,8 @@ and a site often waits months for utility power after the equipment arrives.
   deposit, and adds the drawing review rounds a quote leaves out.
 - **Prices the wait**: warranty burned in storage, battery refresh charges, storage limits, month-by-month delay table.
 - **Says "I don't know"**: anything unsupported goes to a person with a drafted question for the vendor.
-- **Runs anywhere**: Gemini, OpenAI, or fully offline with Ollama or llama.cpp. Cost and time printed on every run.
+- **Cheap and fast**: about $0.0035 (₹0.30) and 4.4 s per document with gemini-3.5-flash-lite; cost and time printed on every run.
+- **Runs where your data must stay**: Gemini or OpenAI in the cloud, or local open-weight models through Ollama or llama.cpp.
 - **Plugs into Amber**: three MCP tools (`quote_clock`, `holdover`, `order_window`), plus a command-line tool.
 - **99 tests**, including replays of real model mistakes, and an evaluation anyone can re-run without an API key.
 
@@ -199,7 +200,9 @@ Building the test set also found real problems that are now handled: a warranty 
 event ("18 months from delivery or 12 months from startup"), a trigger claimed from a sentence that only mentions
 approval, and a PDF that stores "ti" and "ft" as broken glyphs (`lead-Ɵmes`, `aŌer`).
 
-Speed and size: 4.4 s per document, about 7,000 input and 560 output tokens per document.
+Speed and cost: 4.4 s per document, about 7,000 input and 560 output tokens per document, which is about $0.0035 per document
+at Gemini 3.5 Flash-Lite's list price ($0.30 input, $2.50 output per million tokens). An Order window run on a quote and two
+manuals makes four model calls (quote terms, then rules from each document): about 18 s and $0.015.
 
 ## Setup
 
@@ -223,7 +226,8 @@ Choose a model. Leadline talks to any OpenAI-compatible endpoint:
 | Ollama | `LEADLINE_PROVIDER=ollama`, `LEADLINE_MODEL=qwen2.5:7b` | On your machine, no data leaves it |
 | llama.cpp server | `LEADLINE_PROVIDER=llamacpp` (`LEADLINE_BASE_URL` to change the port) | On your machine |
 
-To see cost per run, set `LEADLINE_PRICE_IN` and `LEADLINE_PRICE_OUT` (USD per million tokens).
+The cost of gemini-3.5-flash-lite is built in. For other cloud models, set `LEADLINE_PRICE_IN` and `LEADLINE_PRICE_OUT`
+(USD per million tokens). Local models cost nothing per call.
 Every result prints the model used, whether it ran locally, the time taken and the cost.
 
 Get the documents (they are public, but not stored in this repo):
@@ -275,6 +279,7 @@ python scripts/eval.py live          # run the configured model on every documen
 
 - Text PDFs, HTML and plain text only. Scanned PDFs (no text layer) and Word files are not read yet.
 - The gold set is small: 9 cases from 7 documents. More quotes would make the numbers stronger.
+- Local models (Ollama, llama.cpp) are supported but have not yet been scored on the test set; the results above are Gemini's.
 - Leadline doesn't know a vendor's current factory backlog. When a quote says lead times depend on factory loading,
   it says so and asks for confirmation.
 - It is a planning aid. A person should confirm any date before a purchase order is placed.

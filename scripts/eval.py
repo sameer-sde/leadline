@@ -30,6 +30,7 @@ from leadline.evaluate import (  # noqa: E402
     slug,
     summarize_attacks,
 )
+from leadline.llm import MODEL_PRICES  # noqa: E402
 from leadline.pdf_reader import load_document  # noqa: E402
 
 RESULTS = ROOT / "eval" / "RESULTS.md"
@@ -86,6 +87,9 @@ def model_section(model: str, results: list[CaseResult]) -> list[str]:
             tokens_out += r.usage.get("output_tokens", 0)
             latency += r.usage.get("latency_s", 0.0)
             c = r.usage.get("cost_usd")
+            if c is None and r.usage.get("model") in MODEL_PRICES:   # recorded before prices were known
+                p_in, p_out = MODEL_PRICES[r.usage["model"]]
+                c = (r.usage.get("input_tokens", 0) * p_in + r.usage.get("output_tokens", 0) * p_out) / 1_000_000
             cost = None if cost is None or c is None else cost + c
     n = len(results)
     lines = [f"## {model}", "",
@@ -100,7 +104,7 @@ def model_section(model: str, results: list[CaseResult]) -> list[str]:
              f"{cites['not_in_document']} not in the document, {cites['no_quote']} without a quote.", "",
              f"Cost: {tokens_in:,} input + {tokens_out:,} output tokens, {latency:.1f}s total "
              f"({latency / max(n, 1):.1f}s per document), "
-             + ("price not set" if cost is None else f"${cost:.4f}") + ".", ""]
+             + ("price not set" if cost is None else f"${cost:.4f} (${cost / max(n, 1):.4f} per document)") + ".", ""]
     for r in results:
         for w in r.unverified.wrong_items:
             stopped = w not in r.verified.wrong_items

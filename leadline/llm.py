@@ -47,6 +47,13 @@ PROVIDERS: dict[str, Provider] = {
 }
 
 
+# Known list prices, USD per million tokens (input, output), used when no price is set.
+# gemini-3.5-flash-lite: Google Gemini API standard tier, checked 2026-12-06.
+MODEL_PRICES: dict[str, tuple[float, float]] = {
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+}
+
+
 @dataclass
 class Usage:
     model: str
@@ -131,6 +138,8 @@ class OpenAICompatibleLLM:
             return 0.0
         p_in = self.price_in if self.price_in is not None else self.provider.price_in
         p_out = self.price_out if self.price_out is not None else self.provider.price_out
+        if not (p_in or p_out) and self.model in MODEL_PRICES:
+            p_in, p_out = MODEL_PRICES[self.model]
         if not (p_in or p_out):
             return None
         return (u.input_tokens * p_in + u.output_tokens * p_out) / 1_000_000
