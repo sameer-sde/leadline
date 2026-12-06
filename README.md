@@ -9,6 +9,10 @@ and a site often waits months for utility power after the equipment arrives.
 
 > Kaya AI Grand Challenge · Track 03, Vertical Agents · a suite of specialists for Amber, served over MCP
 
+**▶ [Demo video (4 min)](https://youtu.be/bxzKSafjegQ)** · **[Pitch deck (PDF)](docs/Leadline-pitch-deck.pdf)** · **[Devpost](https://devpost.com/software/leadline-procurement-timing-intelligence-for-data-centers)**
+
+[![Leadline demo video](https://img.youtube.com/vi/bxzKSafjegQ/maxresdefault.jpg)](https://youtu.be/bxzKSafjegQ)
+
 ## Highlights
 
 - **0 wrong values** on real vendor quotes and manuals, where the model alone output 2 (precision 100% vs 95%).
