@@ -1,19 +1,37 @@
-# Leadline
+<p align="center">
+  <img src="docs/banner.png" alt="Leadline: the latest safe day to order long-lead equipment" width="100%">
+</p>
 
-**When is the latest you can safely order long-lead equipment, and what does waiting cost?**
-Leadline reads the vendor quote and the manufacturer manuals, and answers with dates, not guesses.
+<p align="center">
+  <a href="https://youtu.be/bxzKSafjegQ"><img src="https://img.shields.io/badge/▶_Demo_video-4_min-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Demo video"></a>
+  <a href="docs/Leadline-pitch-deck.pdf"><img src="https://img.shields.io/badge/Pitch_deck-PDF-F2A33A?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" alt="Pitch deck"></a>
+  <a href="https://devpost.com/software/leadline-procurement-timing-intelligence-for-data-centers"><img src="https://img.shields.io/badge/Devpost-Kaya_AI_Grand_Challenge-003E54?style=for-the-badge&logo=devpost&logoColor=white" alt="Devpost"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/tests-99_passing-2EA44F?logo=pytest&logoColor=white" alt="99 tests passing">
+  <img src="https://img.shields.io/badge/wrong_values-0-2EA44F" alt="0 wrong values">
+  <img src="https://img.shields.io/badge/MCP-3_tools-7C3AED" alt="MCP: 3 tools">
+  <img src="https://img.shields.io/badge/Gemini-3.5_Flash--Lite-4285F4?logo=googlegemini&logoColor=white" alt="Gemini">
+  <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT license">
+</p>
+
+<h3 align="center">When is the latest you can safely order long-lead equipment, and what does waiting cost?</h3>
+
+<p align="center">
+Leadline reads the vendor quote and the manufacturer manuals, and answers with dates, not guesses.<br>
 Every number it uses is tied to a sentence in the source PDF, and the sentence is checked before the number is used.
+</p>
 
 Built for data center construction, where switchgear, transformers and UPS systems are quoted at 30 to 60 weeks
 and a site often waits months for utility power after the equipment arrives.
 
-> Kaya AI Grand Challenge · Track 03, Vertical Agents · a suite of specialists for Amber, served over MCP
-
-**▶ [Demo video (4 min)](https://youtu.be/bxzKSafjegQ)** · **[Pitch deck (PDF)](docs/Leadline-pitch-deck.pdf)** · **[Devpost](https://devpost.com/software/leadline-procurement-timing-intelligence-for-data-centers)**
+> 🏆 **Kaya AI Grand Challenge** · Track 03, Vertical Agents · Student division · a suite of specialists for Amber, served over MCP
 
 [![Leadline demo video](https://img.youtube.com/vi/bxzKSafjegQ/maxresdefault.jpg)](https://youtu.be/bxzKSafjegQ)
 
-## Highlights
+## ✨ Highlights
 
 - **0 wrong values** on real vendor quotes and manuals, where the model alone output 2 (precision 100% vs 95%).
 - **105/105 corrupted claims stopped**: invented quotes, wrong numbers, real quotes that say something else.
@@ -27,7 +45,7 @@ and a site often waits months for utility power after the equipment arrives.
 - **Plugs into Amber**: three MCP tools (`quote_clock`, `holdover`, `order_window`), plus a command-line tool.
 - **99 tests**, including replays of real model mistakes, and an evaluation anyone can re-run without an API key.
 
-## The problem
+## 🧩 The problem
 
 Two questions decide when a purchase order goes out, and both are answered today by someone reading PDFs by hand:
 
@@ -40,7 +58,7 @@ Two questions decide when a purchase order goes out, and both are answered today
 
 Leadline answers both, and combines them into an **order window**: the earliest date worth ordering and the latest safe one.
 
-## What it does
+## ⚙️ What it does
 
 | Command | Answers | Reads |
 |---|---|---|
@@ -50,7 +68,7 @@ Leadline answers both, and combines them into an **order window**: the earliest 
 
 The same three tools are available to any AI assistant through an MCP server (`leadline-mcp`).
 
-### Example: a real switchboard quote
+### 📄 Example: a real switchboard quote
 
 IEM's quote to Palo Alto Unified (Sep 2024) says *34 weeks*. Leadline finds that the clock starts at an agreed
 contract start date, not at the PO, and that customer drawing approval is not included:
@@ -78,7 +96,7 @@ Threshold: Stored longer than 6-12 months: perform basic level preventive mainte
 Action: Shipping on or after 2028-01-01 keeps 12 months of coverage after energization: ask the vendor to hold at factory or defer shipment.
 ```
 
-## Architecture
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
@@ -107,7 +125,7 @@ flowchart LR
 The model only reads. It never computes a date and never decides a value on its own: what it proposes is checked
 against the document, and everything after that is deterministic code that gives the same answer every time.
 
-### Confidence
+### 🎯 Confidence
 
 | Evidence | Confidence |
 |---|---:|
@@ -119,7 +137,7 @@ against the document, and everything after that is deterministic code that gives
 A result's confidence is its weakest critical field. Below 0.7, or with any rejected critical field, the result is
 handed to a person with the reason and a drafted vendor question.
 
-### Built as a specialist for Amber
+### 🤝 Built as a specialist for Amber
 
 Amber runs the long project and calls specialists for jobs that need depth. Leadline is three of them:
 
@@ -131,7 +149,7 @@ Amber runs the long project and calls specialists for jobs that need depth. Lead
 
 Each answer is structured JSON, so Amber can act on it, show the evidence, or forward the vendor question.
 
-## How it avoids made-up numbers
+## 🛡️ How it avoids made-up numbers
 
 A language model is used only to *find* values. It never decides them.
 
@@ -146,7 +164,7 @@ A language model is used only to *find* values. It never decides them.
 5. All dates are computed by plain code: calendar days, working days with holidays, weeks, month ends.
    Ranges use the worst case.
 
-## What Leadline understands
+## 🧠 What Leadline understands
 
 **From vendor quotes:** what starts the lead time (purchase order, order acceptance or contract start date,
 approved drawings, release to manufacture, deposit), the lead time and whether it ends at shipment or delivery,
@@ -160,7 +178,7 @@ checks during storage. Rules from several documents are merged, keeping the stri
 **Dates:** calendar days, working days with holidays, weeks, months (clamped to month end). Ranges are planned at the
 worst case, computed backwards from the on-site date and checked forwards again.
 
-## How it meets the judging bar
+## 🏁 How it meets the judging bar
 
 | Criterion | What Leadline does |
 |---|---|
@@ -169,7 +187,7 @@ worst case, computed backwards from the on-site date and checked forwards again.
 | Trustworthiness | Every value cited and verified; confidence per field; anything unsupported is handed to a person, never guessed. |
 | Build quality | One `pip install`, 99 tests, cost and time on every run, offline option, re-runnable evaluation. |
 
-## Results
+## 📊 Results
 
 Run on 9 cases from 7 real public documents: three vendor quotes (IEM, Rockwell Automation, Eaton) and four
 manufacturer manuals (EnerSys, Schneider Electric), with every answer checked by hand against the PDF
@@ -208,7 +226,7 @@ Speed and cost: 4.4 s per document, about 7,000 input and 560 output tokens per 
 at Gemini 3.5 Flash-Lite's list price ($0.30 input, $2.50 output per million tokens). An Order window run on a quote and two
 manuals makes four model calls (quote terms, then rules from each document): about 18 s and $0.015.
 
-## Setup
+## 🚀 Setup
 
 Python 3.11 or newer.
 
@@ -243,7 +261,7 @@ python scripts/fetch_docs.py
 Some sites block scripts. For any line marked FAIL, open the URL in a browser, save the file to the path shown,
 and run the script again.
 
-## Usage
+## 💻 Usage
 
 ```bash
 leadline quote data/docs/quote/palo-alto-iem-switchboard.pdf --item switchboard \
@@ -262,7 +280,7 @@ Add `--json` for the full result, including every piece of evidence.
 Holdover prices only what you give it (`--refresh-usd`, `--storage-usd-month`, `--checkup-usd`); anything else is
 listed as unpriced rather than estimated.
 
-### As an MCP server
+### 🔌 As an MCP server
 
 ```bash
 leadline-mcp            # stdio, for Claude Desktop, Claude Code and other MCP clients
@@ -271,7 +289,7 @@ leadline-mcp --http     # streamable HTTP
 
 Tools: `quote_clock`, `holdover`, `order_window`.
 
-### Evaluation
+### 🧪 Evaluation
 
 ```bash
 python scripts/eval.py adversarial   # corrupted-claims test, no model needed
@@ -279,7 +297,7 @@ python scripts/eval.py replay        # re-score saved model runs, no key needed
 python scripts/eval.py live          # run the configured model on every document and save its answers
 ```
 
-## Limits
+## ⚠️ Limits
 
 - Text PDFs, HTML and plain text only. Scanned PDFs (no text layer) and Word files are not read yet.
 - The gold set is small: 9 cases from 7 documents. More quotes would make the numbers stronger.
@@ -288,7 +306,7 @@ python scripts/eval.py live          # run the configured model on every documen
   it says so and asks for confirmation.
 - It is a planning aid. A person should confirm any date before a purchase order is placed.
 
-## Project layout
+## 📁 Project layout
 
 ```
 leadline/
@@ -308,7 +326,7 @@ scripts/             document download, evaluation, demo
 tests/               99 tests, including replays of real model mistakes
 ```
 
-## Team
+## 👥 Team
 
 | Name | College | Course |
 |---|---|---|
@@ -317,6 +335,6 @@ tests/               99 tests, including replays of real model mistakes
 | Sumaiah | Gokaraju Lailavathi Engineering College, Hyderabad | B.Tech CSE, 3rd year |
 | B. Shiva Pushpa Anjali | Gokaraju Lailavathi Engineering College, Hyderabad | B.Tech CSE, 3rd year |
 
-## License
+## 📜 License
 
 MIT
