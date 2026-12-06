@@ -20,7 +20,7 @@ and a site often waits months for utility power after the equipment arrives.
 - **Says "I don't know"**: anything unsupported goes to a person with a drafted question for the vendor.
 - **Runs anywhere**: Gemini, OpenAI, or fully offline with Ollama or llama.cpp. Cost and time printed on every run.
 - **Plugs into Amber**: three MCP tools (`quote_clock`, `holdover`, `order_window`), plus a command-line tool.
-- **98 tests**, including replays of real model mistakes, and an evaluation anyone can re-run without an API key.
+- **99 tests**, including replays of real model mistakes, and an evaluation anyone can re-run without an API key.
 
 ## The problem
 
@@ -162,7 +162,7 @@ worst case, computed backwards from the on-site date and checked forwards again.
 | Accuracy | Tested on 3 real vendor quotes and 4 real manuals against 39 hand-checked facts; 0 wrong values in output. |
 | Customer value | Answers the procurement manager's real question (the PO date and the cost of waiting) and drafts the vendor email for what is unclear. |
 | Trustworthiness | Every value cited and verified; confidence per field; anything unsupported is handed to a person, never guessed. |
-| Build quality | One `pip install`, 98 tests, cost and time on every run, offline option, re-runnable evaluation. |
+| Build quality | One `pip install`, 99 tests, cost and time on every run, offline option, re-runnable evaluation. |
 
 ## Results
 
@@ -296,7 +296,7 @@ leadline/
   cli.py, mcp_server.py
 eval/                gold answers, saved model runs, results
 scripts/             document download, evaluation, demo
-tests/               98 tests, including replays of real model mistakes
+tests/               99 tests, including replays of real model mistakes
 ```
 
 ## Team
@@ -304,7 +304,7 @@ tests/               98 tests, including replays of real model mistakes
 - Sameer Ahmed
 - Bhukya Narender
 - Sumaiah
-- Anjali
+- B. Shiva Pushpa Anjali
 
 ## License
 
