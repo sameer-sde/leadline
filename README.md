@@ -239,6 +239,9 @@ pip install -e ".[dev]"
 python -m pytest -q
 ```
 
+On a fresh clone, 78 tests run and 13 are skipped, because the real-document tests need the PDFs.
+After `python scripts/fetch_docs.py` (below), all 99 run.
+
 Choose a model. Leadline talks to any OpenAI-compatible endpoint:
 
 | Provider | Set | Runs |
@@ -290,6 +293,8 @@ leadline-mcp --http     # streamable HTTP
 Tools: `quote_clock`, `holdover`, `order_window`.
 
 ### 🧪 Evaluation
+
+Needs the documents from `scripts/fetch_docs.py`. No API key is needed for the first two.
 
 ```bash
 python scripts/eval.py adversarial   # corrupted-claims test, no model needed
