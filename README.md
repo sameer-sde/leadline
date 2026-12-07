@@ -10,7 +10,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/tests-99_passing-2EA44F?logo=pytest&logoColor=white" alt="99 tests passing">
+  <a href="https://github.com/sameer-sde/leadline/actions/workflows/tests.yml"><img src="https://github.com/sameer-sde/leadline/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
   <img src="https://img.shields.io/badge/wrong_values-0-2EA44F" alt="0 wrong values">
   <img src="https://img.shields.io/badge/MCP-3_tools-7C3AED" alt="MCP: 3 tools">
   <img src="https://img.shields.io/badge/Gemini-3.5_Flash--Lite-4285F4?logo=googlegemini&logoColor=white" alt="Gemini">
